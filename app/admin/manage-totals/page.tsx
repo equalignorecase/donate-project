@@ -167,7 +167,7 @@ export default function ManageTotalsPage() {
   const activeEntries = data?.leaderboards[scope] || [];
 
   return (
-    <div style={{ maxWidth: '1120px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '22px' }}>
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '22px' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
@@ -199,7 +199,7 @@ export default function ManageTotalsPage() {
       </div>
 
       {/* SECTION 1: GOAL AMOUNT MANAGER */}
-      <section className="card" style={{ padding: '22px' }}>
+      <section className="panel" style={{ marginBottom: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'rgba(59,130,246,0.12)', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -266,6 +266,7 @@ export default function ManageTotalsPage() {
             </span>
             <input
               type="number"
+              className="input-control"
               min="0"
               max="9999999999"
               step="0.01"
@@ -281,6 +282,7 @@ export default function ManageTotalsPage() {
             </span>
             <input
               type="number"
+              className="input-control"
               min="1"
               max="9999999999"
               step="0.01"
@@ -329,7 +331,7 @@ export default function ManageTotalsPage() {
       </section>
 
       {/* SECTION 2: SUPPORTER LEADERBOARD MANAGER */}
-      <section className="card" style={{ padding: '22px' }}>
+      <section className="panel" style={{ marginBottom: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'rgba(245,158,11,0.12)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -387,6 +389,7 @@ export default function ManageTotalsPage() {
             <label style={{ margin: 0 }}>
               <span style={{ fontSize: '12.5px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>ชื่อผู้สนับสนุน</span>
               <input
+                className="input-control"
                 placeholder="เช่น Somchai TopDonator"
                 value={newSupporterName}
                 onChange={e => setNewSupporterName(e.target.value)}
@@ -399,6 +402,7 @@ export default function ManageTotalsPage() {
               <span style={{ fontSize: '12.5px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>ยอดรวมที่ต้องการแสดง (บาท)</span>
               <input
                 type="number"
+                className="input-control"
                 min="0"
                 max="9999999999"
                 step="0.01"
@@ -478,6 +482,7 @@ export default function ManageTotalsPage() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <input
                             type="number"
+                            className="input-control"
                             min="0"
                             max="9999999999"
                             step="0.01"
