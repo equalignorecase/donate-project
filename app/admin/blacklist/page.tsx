@@ -60,10 +60,10 @@ export default function AdminBlacklistPage() {
         fetchBlacklist();
         showToast('เพิ่มคำต้องห้ามเรียบร้อยแล้ว');
       } else {
-        alert(data.message || 'เพิ่มคำต้องห้ามไม่สำเร็จ');
+        showToast(data.message || 'เพิ่มคำต้องห้ามไม่สำเร็จ', 'error');
       }
     } catch (e: any) {
-      alert(e.message);
+      showToast(e.message || 'เกิดข้อผิดพลาด', 'error');
     } finally {
       setIsAdding(false);
     }
@@ -84,10 +84,10 @@ export default function AdminBlacklistPage() {
         fetchBlacklist();
         showToast('ลบคำออกจากแบล็กลิสต์แล้ว');
       } else {
-        alert(data.message || 'ลบคำไม่สำเร็จ');
+        showToast(data.message || 'ลบคำไม่สำเร็จ', 'error');
       }
     } catch (e: any) {
-      alert(e.message);
+      showToast(e.message || 'เกิดข้อผิดพลาด', 'error');
     }
   };
 

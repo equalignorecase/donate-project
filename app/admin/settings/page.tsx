@@ -24,15 +24,22 @@ import {
   RotateCcw,
   Activity,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Trash2,
+  X,
+  Palette,
+  LayoutGrid
 } from 'lucide-react';
 import { AlertSettings } from '@/lib/types/database';
 import { Skeleton } from '@/app/components';
 import { SocialPlatformIcon } from '@/app/components/SocialPlatformIcon';
 import {
+  DONATE_PAGE_ACCENT_PRESETS,
   DONATE_PAGE_DEFAULTS,
   DONATE_PAGE_SETTING_KEYS,
-  getDonatePageProfile
+  getDonatePageProfile,
+  heroPositionToObjectPosition,
+  type SocialPlatform
 } from '@/lib/donate-page-profile';
 import { useAdmin } from '../AdminContext';
 import { ALERT_SOUND_PRESETS } from '@/lib/constants';
@@ -51,42 +58,49 @@ const SOCIAL_LINK_FIELDS: ReadonlyArray<{
   id: string;
   label: string;
   placeholder: string;
+  platform: SocialPlatform;
 }> = [
   {
     settingKey: DONATE_PAGE_SETTING_KEYS.socialDiscord,
     id: 'settingDonateDiscord',
     label: 'Discord',
-    placeholder: 'https://discord.gg/...'
+    placeholder: 'https://discord.gg/...',
+    platform: 'discord'
   },
   {
     settingKey: DONATE_PAGE_SETTING_KEYS.socialTiktok,
     id: 'settingDonateTiktok',
     label: 'TikTok',
-    placeholder: 'https://www.tiktok.com/@...'
+    placeholder: 'https://www.tiktok.com/@...',
+    platform: 'tiktok'
   },
   {
     settingKey: DONATE_PAGE_SETTING_KEYS.socialYoutube,
     id: 'settingDonateYoutube',
     label: 'YouTube',
-    placeholder: 'https://www.youtube.com/@...'
+    placeholder: 'https://www.youtube.com/@...',
+    platform: 'youtube'
   },
   {
     settingKey: DONATE_PAGE_SETTING_KEYS.socialTwitch,
     id: 'settingDonateTwitch',
     label: 'Twitch',
-    placeholder: 'https://www.twitch.tv/...'
+    placeholder: 'https://www.twitch.tv/...',
+    platform: 'twitch'
   },
   {
     settingKey: DONATE_PAGE_SETTING_KEYS.socialInstagramOrX,
     id: 'settingDonateXIg',
     label: 'Instagram / X',
-    placeholder: 'https://www.instagram.com/... หรือ https://x.com/...'
+    placeholder: 'https://www.instagram.com/... หรือ https://x.com/...',
+    platform: 'instagram'
   }
 ];
 
 export default function AdminSettingsPage() {
   const { showToast, handleUnauthorized } = useAdmin();
   const [activeTab, setActiveTab] = useState<SettingsTab>('payment');
+  const [savedSettings, setSavedSettings] = useState<AlertSettings | null>(null);
   const [settings, setSettings] = useState<AlertSettings>({
     promptpay_id: '',
     receiver_name: '',
@@ -153,7 +167,7 @@ export default function AdminSettingsPage() {
       audio.onerror = () => {
         setIsPlayingAlertSound(false);
         alertSoundRef.current = null;
-        alert('ไม่สามารถเล่นไฟล์เสียงกระดิ่งนี้ได้ ตรวจสอบ URL หรือไฟล์');
+        showToast('ไม่สามารถเล่นไฟล์เสียงกระดิ่งนี้ได้ ตรวจสอบ URL หรือไฟล์', 'error');
       };
 
       audio.play().catch(() => {
@@ -199,7 +213,7 @@ export default function AdminSettingsPage() {
       setSoundMode('custom');
       showToast('อัปโหลดไฟล์เสียงสำเร็จ');
     } catch (err: any) {
-      alert(err.message || 'เกิดข้อผิดพลาดในการอัปโหลดไฟล์เสียง');
+      showToast(err.message || 'เกิดข้อผิดพลาดในการอัปโหลดไฟล์เสียง', 'error');
     } finally {
       setUploadingSound(false);
     }
@@ -213,7 +227,7 @@ export default function AdminSettingsPage() {
       setSettings(prev => ({ ...prev, [key]: url }));
       showToast(target === 'avatar' ? 'อัปโหลดรูปโปรไฟล์สำเร็จ (กดบันทึกเพื่อยืนยัน)' : 'อัปโหลดภาพพื้นหลังสำเร็จ (กดบันทึกเพื่อยืนยัน)');
     } catch (err: any) {
-      alert(err.message || 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ');
+      showToast(err.message || 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ', 'error');
     } finally {
       setUploadingImage(null);
     }
@@ -286,7 +300,11 @@ export default function AdminSettingsPage() {
           const definedSettings = Object.fromEntries(
             Object.entries(data.settings).filter(([, value]) => value !== undefined && value !== null)
           );
-          setSettings((prev) => ({ ...prev, ...definedSettings }));
+          setSettings((prev) => {
+            const merged = { ...prev, ...definedSettings };
+            setSavedSettings(merged);
+            return merged;
+          });
           if (data.settings.alert_sound_url) {
             const isPreset = ALERT_SOUND_PRESETS.some(p => p.id !== 'custom' && p.id === data.settings.alert_sound_url);
             setSoundMode(isPreset ? 'preset' : 'custom');
@@ -317,12 +335,13 @@ export default function AdminSettingsPage() {
       }
       const data = await res.json();
       if (data.success) {
+        setSavedSettings(settings);
         showToast('บันทึกการตั้งค่าเรียบร้อยแล้ว');
       } else {
-        alert(data.message || 'บันทึกการตั้งค่าไม่สำเร็จ');
+        showToast(data.message || 'บันทึกการตั้งค่าไม่สำเร็จ');
       }
     } catch (e: any) {
-      alert('เกิดข้อผิดพลาด: ' + e.message);
+      showToast('เกิดข้อผิดพลาด: ' + e.message);
     } finally {
       setIsSaving(false);
     }
@@ -447,15 +466,13 @@ export default function AdminSettingsPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn secondary sm"
                         onClick={handleCheckTrueMoneyHealth}
                         disabled={tmHealthLoading}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
-                          padding: '6px 12px',
-                          fontSize: '12.5px',
                           cursor: tmHealthLoading ? 'wait' : 'pointer'
                         }}
                       >
@@ -1099,7 +1116,7 @@ export default function AdminSettingsPage() {
                   href="/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-secondary"
+                  className="btn secondary sm"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}
                 >
                   <ExternalLink size={14} />
@@ -1109,104 +1126,443 @@ export default function AdminSettingsPage() {
 
               <div
                 style={{
-                  borderRadius: '14px',
+                  borderRadius: '16px',
                   overflow: 'hidden',
                   border: '1px solid rgba(255, 255, 255, 0.1)',
-                  background: '#0f1118'
+                  background: '#0d0f17',
+                  color: '#f3f4f6'
                 }}
               >
+                {/* Hero Banner */}
                 <div
                   style={{
                     position: 'relative',
-                    height: '128px',
-                    background: donatePreviewProfile.heroUrl
-                      ? `linear-gradient(180deg, rgba(15, 17, 24, 0.15) 0%, #0f1118 100%), url("${donatePreviewProfile.heroUrl}") center/cover no-repeat`
-                      : 'linear-gradient(135deg, #1d2438 0%, #0f1118 100%)'
+                    height: '132px',
+                    background: 'radial-gradient(ellipse at 65% 35%, #5b2140, transparent 65%), #1b1322',
+                    overflow: 'hidden'
                   }}
-                />
-                <div style={{ padding: '0 20px 20px', marginTop: '-42px', position: 'relative' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '14px', flexWrap: 'wrap' }}>
+                >
+                  {donatePreviewProfile.heroUrl && (
+                    <img
+                      src={donatePreviewProfile.heroUrl}
+                      alt=""
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: heroPositionToObjectPosition(donatePreviewProfile.heroPosition),
+                        display: 'block'
+                      }}
+                    />
+                  )}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: 'linear-gradient(180deg, rgba(13, 15, 23, 0.12) 0%, #0d0f17 100%)'
+                    }}
+                  />
+                </div>
+
+                {/* 2-Column Donate Page Preview Layout */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(200px, 240px) minmax(0, 1fr)',
+                    gap: '14px',
+                    padding: '0 18px 18px',
+                    marginTop: '-34px',
+                    position: 'relative'
+                  }}
+                >
+                  {/* Left Column: Profile + Stats + Guide */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0 }}>
                     <div
                       style={{
-                        width: '76px',
-                        height: '76px',
-                        borderRadius: '20px',
-                        overflow: 'hidden',
-                        border: '3px solid #0f1118',
-                        background: '#1c2130',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#fff',
-                        fontWeight: 700,
-                        fontSize: '26px',
-                        flexShrink: 0
+                        padding: '14px',
+                        borderRadius: '14px',
+                        background: '#161822',
+                        border: '1px solid rgba(255, 255, 255, 0.08)'
                       }}
                     >
-                      {donatePreviewProfile.avatarUrl ? (
-                        <img
-                          src={donatePreviewProfile.avatarUrl}
-                          alt={donatePreviewProfile.name}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <span>{donatePreviewProfile.name.charAt(0).toUpperCase()}</span>
-                      )}
-                    </div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: '18px', fontWeight: 700, color: '#fff', lineHeight: 1.25 }}>
+                      <div
+                        style={{
+                          width: '54px',
+                          height: '54px',
+                          borderRadius: '14px',
+                          overflow: 'hidden',
+                          border: '2px solid rgba(255,255,255,0.12)',
+                          background: '#222536',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 700,
+                          fontSize: '20px',
+                          marginBottom: '10px'
+                        }}
+                      >
+                        {donatePreviewProfile.avatarUrl ? (
+                          <img
+                            src={donatePreviewProfile.avatarUrl}
+                            alt={donatePreviewProfile.name}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        ) : (
+                          <span>{donatePreviewProfile.name.charAt(0).toUpperCase()}</span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: '#fff', lineHeight: 1.25 }}>
                         {donatePreviewProfile.name}
                       </div>
                       {donatePreviewProfile.handle && (
-                        <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.65)', marginTop: '2px' }}>
+                        <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.55)', marginTop: '2px' }}>
                           {donatePreviewProfile.handle}
                         </div>
                       )}
-                    </div>
-                  </div>
-
-                  {donatePreviewProfile.bio && (
-                    <p
-                      style={{
-                        marginTop: '12px',
-                        marginBottom: 0,
-                        fontSize: '13.5px',
-                        lineHeight: 1.55,
-                        color: 'rgba(255,255,255,0.84)',
-                        whiteSpace: 'pre-line'
-                      }}
-                    >
-                      {donatePreviewProfile.bio}
-                    </p>
-                  )}
-
-                  {donatePreviewProfile.socialLinks.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
-                      {donatePreviewProfile.socialLinks.map((item) => (
-                        <span
-                          key={item.key}
-                          title={item.label}
+                      {donatePreviewProfile.bio && (
+                        <p
                           style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '999px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            background: 'rgba(255,255,255,0.08)',
-                            border: '1px solid rgba(255,255,255,0.12)',
-                            color: '#e5e7eb'
+                            margin: '8px 0 0',
+                            fontSize: '11.5px',
+                            lineHeight: 1.5,
+                            color: 'rgba(255,255,255,0.78)',
+                            whiteSpace: 'pre-line'
                           }}
                         >
-                          <SocialPlatformIcon platform={item.platform} size={15} />
-                        </span>
-                      ))}
+                          {donatePreviewProfile.bio}
+                        </p>
+                      )}
+                      {donatePreviewProfile.socialLinks.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                          {donatePreviewProfile.socialLinks.map((item) => (
+                            <span
+                              key={item.key}
+                              title={item.label}
+                              style={{
+                                width: '26px',
+                                height: '26px',
+                                borderRadius: '8px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                background: 'rgba(255,255,255,0.06)',
+                                border: '1px solid rgba(255,255,255,0.1)',
+                                color: '#e5e7eb'
+                              }}
+                            >
+                              <SocialPlatformIcon platform={item.platform} size={13} />
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
 
-                  <div style={{ marginTop: '12px', fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>
-                    หัวข้อฟอร์ม: โดเนทให้ {donatePreviewProfile.name} · ใบเสร็จ: ถึง {donatePreviewProfile.name}
+                    {(donatePreviewProfile.showGoal || donatePreviewProfile.showRanking) && (
+                      <div
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: '14px',
+                          background: '#161822',
+                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px'
+                        }}
+                      >
+                        {donatePreviewProfile.showGoal && (
+                          <div>
+                            <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#fff' }}>เป้าหมายโดเนท</div>
+                            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.65)', marginTop: '4px' }}>
+                              <strong style={{ color: '#fff' }}>฿750</strong> / ฿1,000
+                            </div>
+                            <div style={{ height: '6px', borderRadius: '999px', background: 'rgba(255,255,255,0.08)', marginTop: '6px', overflow: 'hidden' }}>
+                              <div style={{ width: '75%', height: '100%', borderRadius: '999px', background: donatePreviewProfile.accentColor }} />
+                            </div>
+                          </div>
+                        )}
+                        {donatePreviewProfile.showRanking && (
+                          <div style={{ borderTop: donatePreviewProfile.showGoal ? '1px solid rgba(255,255,255,0.07)' : 'none', paddingTop: donatePreviewProfile.showGoal ? '10px' : 0 }}>
+                            <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#fff' }}>อันดับโดเนทสะสม</div>
+                            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.62)', marginTop: '5px', display: 'flex', justifyContent: 'space-between' }}>
+                              <span>1. Somchai</span>
+                              <strong style={{ color: '#fff' }}>฿500</strong>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {donatePreviewProfile.showGuide && (
+                      <div
+                        style={{
+                          padding: '10px 14px',
+                          borderRadius: '14px',
+                          background: '#161822',
+                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          fontSize: '11px',
+                          color: 'rgba(255,255,255,0.65)'
+                        }}
+                      >
+                        <strong style={{ color: '#fff', display: 'block', marginBottom: '2px' }}>วิธีโดเนท</strong>
+                        1. กรอกข้อมูล · 2. โอนผ่าน QR · 3. แนบสลิป
+                      </div>
+                    )}
                   </div>
+
+                  {/* Right Column: Donate Form Preview */}
+                  <div
+                    style={{
+                      padding: '16px',
+                      borderRadius: '14px',
+                      background: '#161822',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px',
+                      minWidth: 0
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: '#fff' }}>
+                        {donatePreviewProfile.formTitle || `โดเนทให้ ${donatePreviewProfile.name}`}
+                      </div>
+                      {donatePreviewProfile.showSteps && (
+                        <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
+                          {['1 ข้อมูล & ยอด', '2 โอนผ่าน QR', '3 ยืนยันสลิป'].map((step, idx) => (
+                            <span
+                              key={step}
+                              style={{
+                                fontSize: '10.5px',
+                                padding: '3px 9px',
+                                borderRadius: '999px',
+                                border: `1px solid ${idx === 0 ? donatePreviewProfile.accentColor : 'rgba(255,255,255,0.1)'}`,
+                                background: idx === 0 ? `${donatePreviewProfile.accentColor}22` : 'rgba(255,255,255,0.03)',
+                                color: idx === 0 ? '#fff' : 'rgba(255,255,255,0.55)',
+                                fontWeight: 600
+                              }}
+                            >
+                              {step}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ height: '30px', borderRadius: '8px', background: '#10121a', border: '1px solid rgba(255,255,255,0.08)', padding: '0 10px', display: 'flex', alignItems: 'center', fontSize: '11px', color: 'rgba(255,255,255,0.38)' }}>
+                        ชื่อที่ต้องการแสดงบนสตรีม
+                      </div>
+                      <div style={{ height: '46px', borderRadius: '8px', background: '#10121a', border: '1px solid rgba(255,255,255,0.08)', padding: '8px 10px', fontSize: '11px', color: 'rgba(255,255,255,0.38)' }}>
+                        เขียนข้อความถึงสตรีมเมอร์
+                      </div>
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.72)', marginBottom: '6px', fontWeight: 600 }}>จำนวนเงินด่วน</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {donatePreviewProfile.quickAmounts.map((amt, idx) => (
+                          <span
+                            key={amt}
+                            style={{
+                              padding: '5px 10px',
+                              borderRadius: '8px',
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              border: `1px solid ${idx === 0 ? donatePreviewProfile.accentColor : 'rgba(255,255,255,0.1)'}`,
+                              background: idx === 0 ? `${donatePreviewProfile.accentColor}26` : '#10121a',
+                              color: '#fff'
+                            }}
+                          >
+                            ฿{amt}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        marginTop: 'auto',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        background: donatePreviewProfile.accentColor,
+                        color: '#fff',
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                        textAlign: 'center'
+                      }}
+                    >
+                      สร้าง QR พร้อมเพย์ ฿{donatePreviewProfile.quickAmounts[0] ?? 5}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Card: Donate Page Theme, Quick Amounts & Visibility */}
+            <div className="settings-card">
+              <div className="settings-card-header">
+                <div className="settings-card-icon">
+                  <Palette size={18} />
+                </div>
+                <div>
+                  <div className="settings-card-title">ปรับแต่งสีธีม ยอดเงินด่วน และองค์ประกอบหน้าโดเนท</div>
+                  <div className="settings-card-desc">
+                    กำหนดสีหลักของปุ่ม/ขอบ, ตำแหน่งครอปแบนเนอร์, หัวข้อฟอร์ม, ยอดเงินด่วน และเลือกเปิด-ปิดบล็อกที่ต้องการแสดงบนหน้า /
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="settingDonateAccentColor">
+                    สีธีมหลัก (Accent Color)
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input
+                      type="color"
+                      aria-label="เลือกสีธีมหลักหน้าโดเนท"
+                      value={donatePreviewProfile.accentColor}
+                      onChange={(e) =>
+                        setSettings({ ...settings, [DONATE_PAGE_SETTING_KEYS.accentColor]: e.target.value })
+                      }
+                      style={{ width: '42px', height: '40px', padding: '2px', borderRadius: '8px', border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer' }}
+                    />
+                    <input
+                      type="text"
+                      id="settingDonateAccentColor"
+                      className="input-control"
+                      style={{ flex: 1 }}
+                      placeholder={DONATE_PAGE_DEFAULTS.accentColor}
+                      value={settings[DONATE_PAGE_SETTING_KEYS.accentColor] ?? DONATE_PAGE_DEFAULTS.accentColor}
+                      onChange={(e) =>
+                        setSettings({ ...settings, [DONATE_PAGE_SETTING_KEYS.accentColor]: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                    {DONATE_PAGE_ACCENT_PRESETS.map((preset) => (
+                      <button
+                        key={preset.color}
+                        type="button"
+                        className="btn secondary sm"
+                        onClick={() =>
+                          setSettings({ ...settings, [DONATE_PAGE_SETTING_KEYS.accentColor]: preset.color })
+                        }
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 9px', fontSize: '12px' }}
+                      >
+                        <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: preset.color }} />
+                        <span>{preset.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="settingDonateFormTitle">
+                    หัวข้อฟอร์มโดเนท (เว้นว่างเพื่อใช้ &ldquo;โดเนทให้ ชื่อสตรีมเมอร์&rdquo;)
+                  </label>
+                  <input
+                    type="text"
+                    id="settingDonateFormTitle"
+                    className="input-control"
+                    maxLength={80}
+                    placeholder={`โดเนทให้ ${donatePreviewProfile.name}`}
+                    value={settings[DONATE_PAGE_SETTING_KEYS.formTitle] ?? ''}
+                    onChange={(e) =>
+                      setSettings({ ...settings, [DONATE_PAGE_SETTING_KEYS.formTitle]: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="settingDonateQuickAmounts">
+                    ปุ่มยอดเงินด่วน (คั่นด้วยลูกน้ำ สูงสุด 8 ปุ่ม)
+                  </label>
+                  <input
+                    type="text"
+                    id="settingDonateQuickAmounts"
+                    className="input-control"
+                    placeholder={DONATE_PAGE_DEFAULTS.quickAmounts}
+                    value={settings[DONATE_PAGE_SETTING_KEYS.quickAmounts] ?? DONATE_PAGE_DEFAULTS.quickAmounts}
+                    onChange={(e) =>
+                      setSettings({ ...settings, [DONATE_PAGE_SETTING_KEYS.quickAmounts]: e.target.value })
+                    }
+                  />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                    {donatePreviewProfile.quickAmounts.map((amt) => (
+                      <span
+                        key={amt}
+                        style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-subtle)', border: '1px solid var(--border)', color: 'var(--text-main)' }}
+                      >
+                        ฿{amt}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">ตำแหน่งครอปภาพแบนเนอร์ (Hero Position)</label>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {([
+                      { id: 'top', label: 'ชิดบน (Top)' },
+                      { id: 'center', label: 'กึ่งกลาง (Center)' },
+                      { id: 'bottom', label: 'ชิดล่าง (Bottom)' }
+                    ] as const).map((pos) => (
+                      <button
+                        key={pos.id}
+                        type="button"
+                        className={`btn sm ${donatePreviewProfile.heroPosition === pos.id ? 'primary' : 'secondary'}`}
+                        onClick={() =>
+                          setSettings({ ...settings, [DONATE_PAGE_SETTING_KEYS.heroPosition]: pos.id })
+                        }
+                      >
+                        {pos.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 700, marginBottom: '10px', color: 'var(--text-main)' }}>
+                  <LayoutGrid size={15} />
+                  <span>เลือกส่วนที่แสดงบนหน้าโดเนทสาธารณะ</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                  {([
+                    { key: DONATE_PAGE_SETTING_KEYS.showGoal, checked: donatePreviewProfile.showGoal, label: 'แสดงการ์ดเป้าหมายโดเนท' },
+                    { key: DONATE_PAGE_SETTING_KEYS.showRanking, checked: donatePreviewProfile.showRanking, label: 'แสดงอันดับโดเนทสะสม' },
+                    { key: DONATE_PAGE_SETTING_KEYS.showGuide, checked: donatePreviewProfile.showGuide, label: 'แสดงกล่องวิธีโดเนท' },
+                    { key: DONATE_PAGE_SETTING_KEYS.showSteps, checked: donatePreviewProfile.showSteps, label: 'แสดงแถบขั้นตอน 3 ขั้น' },
+                  ] as const).map((toggle) => (
+                    <label
+                      key={toggle.key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-subtle)',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span>{toggle.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={toggle.checked}
+                        onChange={(e) =>
+                          setSettings({ ...settings, [toggle.key]: e.target.checked ? 'true' : 'false' })
+                        }
+                      />
+                    </label>
+                  ))}
                 </div>
               </div>
             </div>
@@ -1316,68 +1672,153 @@ export default function AdminSettingsPage() {
                     label: 'ภาพแบนเนอร์พื้นหลัง (Hero Banner — ล้างค่าเพื่อใช้พื้นหลังทึบ)',
                     placeholder: 'https://...'
                   }
-                ]).map((imgField) => (
-                  <div key={imgField.target} className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor={imgField.inputId}>
-                      {imgField.label}
-                    </label>
-                    <input
-                      type="text"
-                      id={imgField.inputId}
-                      className="input-control"
-                      placeholder={imgField.placeholder}
-                      value={settings[imgField.settingKey] ?? ''}
-                      onChange={(e) =>
-                        setSettings({ ...settings, [imgField.settingKey]: e.target.value })
-                      }
-                    />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
-                      <label
-                        htmlFor={imgField.uploadId}
-                        className="btn-secondary"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          cursor: uploadingImage === imgField.target ? 'wait' : 'pointer',
-                          marginBottom: 0
-                        }}
-                      >
-                        {uploadingImage === imgField.target ? (
-                          <Loader2 size={14} className="spinner" />
-                        ) : (
-                          <UploadCloud size={14} />
-                        )}
-                        <span>{uploadingImage === imgField.target ? 'กำลังอัปโหลด...' : 'อัปโหลดรูปภาพ'}</span>
+                ]).map((imgField) => {
+                  const currentUrl = (settings[imgField.settingKey] ?? '').trim();
+                  const previewUrl = imgField.target === 'avatar'
+                    ? donatePreviewProfile.avatarUrl
+                    : donatePreviewProfile.heroUrl;
+
+                  return (
+                    <div
+                      key={imgField.target}
+                      className="form-group"
+                      style={{
+                        marginBottom: 0,
+                        padding: '16px',
+                        borderRadius: '14px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-subtle)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px'
+                      }}
+                    >
+                      <label className="form-label" htmlFor={imgField.inputId} style={{ marginBottom: 0 }}>
+                        {imgField.label}
                       </label>
+
+                      {/* Mini Thumbnail Preview */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        {imgField.target === 'avatar' ? (
+                          <div
+                            style={{
+                              width: '60px',
+                              height: '60px',
+                              borderRadius: '14px',
+                              overflow: 'hidden',
+                              border: '1px solid var(--border)',
+                              background: 'var(--bg-panel)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              color: 'var(--text-muted)',
+                              fontWeight: 700,
+                              fontSize: '20px'
+                            }}
+                          >
+                            {previewUrl ? (
+                              <img src={previewUrl} alt="ตัวอย่างรูปโปรไฟล์" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                              <span>{donatePreviewProfile.name.charAt(0).toUpperCase()}</span>
+                            )}
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              width: '100%',
+                              height: '68px',
+                              borderRadius: '10px',
+                              overflow: 'hidden',
+                              border: '1px solid var(--border)',
+                              background: previewUrl
+                                ? `url("${previewUrl}") center/cover no-repeat`
+                                : 'linear-gradient(135deg, #1d2438 0%, #0f1118 100%)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'rgba(255,255,255,0.6)',
+                              fontSize: '12px'
+                            }}
+                          >
+                            {!previewUrl && <span>ไม่มีแบนเนอร์ (ใช้พื้นหลังทึบ)</span>}
+                          </div>
+                        )}
+                      </div>
+
                       <input
-                        id={imgField.uploadId}
-                        type="file"
-                        accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
-                        style={{ display: 'none' }}
-                        disabled={uploadingImage !== null}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) {
-                            handleDonateImageUpload(imgField.target, file);
-                            e.target.value = '';
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                        onClick={() =>
-                          setSettings({ ...settings, [imgField.settingKey]: imgField.defaultValue })
+                        type="text"
+                        id={imgField.inputId}
+                        className="input-control"
+                        placeholder={imgField.placeholder}
+                        value={settings[imgField.settingKey] ?? ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, [imgField.settingKey]: e.target.value })
                         }
-                      >
-                        <RotateCcw size={14} />
-                        <span>คืนค่าเริ่มต้น</span>
-                      </button>
+                      />
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <label
+                          htmlFor={imgField.uploadId}
+                          className="btn primary sm"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            cursor: uploadingImage === imgField.target ? 'wait' : 'pointer',
+                            marginBottom: 0
+                          }}
+                        >
+                          {uploadingImage === imgField.target ? (
+                            <Loader2 size={14} className="spinner" />
+                          ) : (
+                            <UploadCloud size={14} />
+                          )}
+                          <span>{uploadingImage === imgField.target ? 'กำลังอัปโหลด...' : 'อัปโหลดรูปภาพ'}</span>
+                        </label>
+                        <input
+                          id={imgField.uploadId}
+                          type="file"
+                          accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
+                          style={{ display: 'none' }}
+                          disabled={uploadingImage !== null}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              handleDonateImageUpload(imgField.target, file);
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn secondary sm"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                          onClick={() =>
+                            setSettings({ ...settings, [imgField.settingKey]: imgField.defaultValue })
+                          }
+                        >
+                          <RotateCcw size={14} />
+                          <span>คืนค่าเริ่มต้น</span>
+                        </button>
+                        {currentUrl && (
+                          <button
+                            type="button"
+                            className="btn secondary sm"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            onClick={() =>
+                              setSettings({ ...settings, [imgField.settingKey]: '' })
+                            }
+                            title="ล้างรูปภาพ"
+                          >
+                            <Trash2 size={14} />
+                            <span>ล้างรูป</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -1396,23 +1837,46 @@ export default function AdminSettingsPage() {
               </div>
 
               <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', marginBottom: 0 }}>
-                {SOCIAL_LINK_FIELDS.map((field) => (
-                  <div key={field.settingKey} className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor={field.id}>
-                      {field.label}
-                    </label>
-                    <input
-                      type="url"
-                      id={field.id}
-                      className="input-control"
-                      placeholder={field.placeholder}
-                      value={settings[field.settingKey] ?? ''}
-                      onChange={(e) =>
-                        setSettings({ ...settings, [field.settingKey]: e.target.value })
-                      }
-                    />
-                  </div>
-                ))}
+                {SOCIAL_LINK_FIELDS.map((field) => {
+                  const val = settings[field.settingKey] ?? '';
+                  return (
+                    <div key={field.settingKey} className="form-group" style={{ marginBottom: 0 }}>
+                      <label
+                        className="form-label"
+                        htmlFor={field.id}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                      >
+                        <SocialPlatformIcon platform={field.platform} size={14} />
+                        <span>{field.label}</span>
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <input
+                          type="url"
+                          id={field.id}
+                          className="input-control"
+                          style={{ flex: 1 }}
+                          placeholder={field.placeholder}
+                          value={val}
+                          onChange={(e) =>
+                            setSettings({ ...settings, [field.settingKey]: e.target.value })
+                          }
+                        />
+                        {val.trim() !== '' && (
+                          <button
+                            type="button"
+                            className="btn secondary sm"
+                            onClick={() => setSettings({ ...settings, [field.settingKey]: '' })}
+                            aria-label={`ล้างลิงก์ ${field.label}`}
+                            title="ล้างลิงก์"
+                            style={{ width: '36px', height: '36px', padding: 0, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1429,6 +1893,32 @@ export default function AdminSettingsPage() {
             <span>{isSaving ? 'กำลังบันทึกการตั้งค่า...' : 'บันทึกการตั้งค่าทั้งหมด'}</span>
           </button>
         </div>
+
+        {/* Sticky Unsaved Changes Bar */}
+        {savedSettings !== null && JSON.stringify(settings) !== JSON.stringify(savedSettings) && (
+          <div className="settings-sticky-save-bar" role="status" aria-live="polite">
+            <span className="settings-sticky-save-text">มีการแก้ไขที่ยังไม่ได้บันทึก</span>
+            <div className="settings-sticky-save-actions">
+              <button
+                type="button"
+                className="btn secondary sm"
+                disabled={isSaving}
+                onClick={() => setSettings(savedSettings)}
+              >
+                <RotateCcw size={14} />
+                <span>คืนค่าเดิม</span>
+              </button>
+              <button
+                type="submit"
+                className="btn primary sm"
+                disabled={isSaving}
+              >
+                {isSaving ? <Loader2 size={14} className="spinner" /> : <Save size={14} />}
+                <span>{isSaving ? 'กำลังบันทึก...' : 'บันทึกตอนนี้'}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );

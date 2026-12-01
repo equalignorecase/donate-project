@@ -136,6 +136,14 @@ export interface AlertSettings {
   donate_page_social_youtube?: string;
   donate_page_social_twitch?: string;
   donate_page_social_x_ig?: string;
+  donate_page_form_title?: string;
+  donate_page_accent_color?: string;
+  donate_page_hero_position?: string;
+  donate_page_quick_amounts?: string;
+  donate_page_show_goal?: string | boolean;
+  donate_page_show_ranking?: string | boolean;
+  donate_page_show_guide?: string | boolean;
+  donate_page_show_steps?: string | boolean;
   promptpay_id?: string;
   truemoney_phone?: string;
   receiver_name?: string;

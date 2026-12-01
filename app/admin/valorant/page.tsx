@@ -21,7 +21,11 @@ import {
   Pencil,
   Trash2,
   X,
-  Users
+  Users,
+  Zap,
+  Gem,
+  Circle,
+  Tag
 } from 'lucide-react';
 import { useAdmin } from '../AdminContext';
 import ValorantCard from '@/app/overlay/valorant/ValorantCard';
@@ -38,7 +42,7 @@ import {
 import './valorant-admin.css';
 
 export default function ValorantAdminPage() {
-  const { showToast, handleUnauthorized } = useAdmin();
+  const { showToast, showConfirm, handleUnauthorized } = useAdmin();
 
   // Settings State
   const [settings, setSettings] = useState<ValorantSettings>({ ...valorantDefaults });
@@ -299,7 +303,13 @@ export default function ValorantAdminPage() {
   const handleDeleteAccount = async (accId: string) => {
     const acc = accounts.find(a => a.id === accId);
     if (!acc) return;
-    if (!confirm(`ต้องการลบบัญชี "${acc.label}" (${acc.name}#${acc.tag}) หรือไม่?`)) return;
+    const confirmed = await showConfirm({
+      title: 'ยืนยันการลบบัญชี',
+      message: `ต้องการลบบัญชี "${acc.label}" (${acc.name}#${acc.tag}) หรือไม่?`,
+      confirmText: 'ลบบัญชี',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     const remaining = accounts.filter(a => a.id !== accId);
     setAccounts(remaining);
@@ -389,7 +399,13 @@ export default function ValorantAdminPage() {
 
   const handleResetSession = async () => {
     const activeAcc = getActiveAccount(settings, activeAccountId);
-    if (!confirm(`ต้องการรีเซ็ตสถิติ Win/Loss ของบัญชี "${activeAcc.label}" (${activeAcc.name}#${activeAcc.tag}) เริ่มนับ 0/0 ใหม่หรือไม่?`)) {
+    const confirmed = await showConfirm({
+      title: 'ยืนยันการรีเซ็ตสถิติ',
+      message: `ต้องการรีเซ็ตสถิติ Win/Loss ของบัญชี "${activeAcc.label}" (${activeAcc.name}#${activeAcc.tag}) เริ่มนับ 0/0 ใหม่หรือไม่?`,
+      confirmText: 'รีเซ็ตสถิติ',
+      danger: true,
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -871,7 +887,7 @@ export default function ValorantAdminPage() {
                 className={`val-preset-btn ${settings.valorant_theme === 'classic' ? 'active' : ''}`}
                 onClick={() => handleApplyPreset('classic')}
               >
-                <span className="val-preset-icon">🎮</span>
+                <span className="val-preset-icon"><Gamepad2 size={18} /></span>
                 <span className="val-preset-name">Classic Dark</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>สไตล์ davizeragod</span>
               </button>
@@ -881,7 +897,7 @@ export default function ValorantAdminPage() {
                 className={`val-preset-btn ${settings.valorant_theme === 'neon' ? 'active' : ''}`}
                 onClick={() => handleApplyPreset('neon')}
               >
-                <span className="val-preset-icon">⚡</span>
+                <span className="val-preset-icon"><Zap size={18} /></span>
                 <span className="val-preset-name">Cyber Neon</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>สีสันนีออนเด่นชัด</span>
               </button>
@@ -891,7 +907,7 @@ export default function ValorantAdminPage() {
                 className={`val-preset-btn ${settings.valorant_theme === 'glass' ? 'active' : ''}`}
                 onClick={() => handleApplyPreset('glass')}
               >
-                <span className="val-preset-icon">💎</span>
+                <span className="val-preset-icon"><Gem size={18} /></span>
                 <span className="val-preset-name">Glassmorphism</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>กระจกฝ้าหรูหรา</span>
               </button>
@@ -901,7 +917,7 @@ export default function ValorantAdminPage() {
                 className={`val-preset-btn ${settings.valorant_theme === 'minimal' ? 'active' : ''}`}
                 onClick={() => handleApplyPreset('minimal')}
               >
-                <span className="val-preset-icon">🖤</span>
+                <span className="val-preset-icon"><Circle size={18} /></span>
                 <span className="val-preset-name">Minimalist</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>เรียบง่ายไร้ขอบ</span>
               </button>
@@ -911,7 +927,7 @@ export default function ValorantAdminPage() {
                 className={`val-preset-btn ${settings.valorant_theme === 'compact' ? 'active' : ''}`}
                 onClick={() => handleApplyPreset('compact')}
               >
-                <span className="val-preset-icon">🏷️</span>
+                <span className="val-preset-icon"><Tag size={18} /></span>
                 <span className="val-preset-name">Compact Tracker</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>แถบกะทัดรัด + #Rank</span>
               </button>

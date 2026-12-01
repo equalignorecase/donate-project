@@ -103,14 +103,14 @@ export default function ManageTotalsPage() {
       }
       const result = await res.json();
       if (!res.ok || !result.success) {
-        alert(result.message || 'บันทึกไม่สำเร็จ');
+        showToast(result.message || 'บันทึกไม่สำเร็จ');
         return false;
       }
       if (result.data) applyData(result.data);
       if (result.message) showToast(result.message);
       return true;
     } catch (err: any) {
-      alert('เกิดข้อผิดพลาด: ' + (err?.message || 'Unknown error'));
+      showToast('เกิดข้อผิดพลาด: ' + (err?.message || 'Unknown error'));
       return false;
     } finally {
       setBusy(false);
@@ -122,11 +122,11 @@ export default function ManageTotalsPage() {
     const desired = Number(goalCurrentInput);
     const target = Number(goalTargetInput);
     if (!Number.isFinite(desired) || desired < 0) {
-      alert('กรุณากรอกยอดปัจจุบันให้ถูกต้อง (ตั้งแต่ 0 ขึ้นไป)');
+      showToast('กรุณากรอกยอดปัจจุบันให้ถูกต้อง (ตั้งแต่ 0 ขึ้นไป)', 'warning');
       return;
     }
     if (!Number.isFinite(target) || target <= 0) {
-      alert('กรุณากรอกยอดเป้าหมายให้มากกว่า 0');
+      showToast('กรุณากรอกยอดเป้าหมายให้มากกว่า 0', 'warning');
       return;
     }
     await postAction({
@@ -141,11 +141,11 @@ export default function ManageTotalsPage() {
     const name = newSupporterName.trim();
     const amount = Number(newSupporterAmount);
     if (!name) {
-      alert('กรุณากรอกชื่อผู้สนับสนุน');
+      showToast('กรุณากรอกชื่อผู้สนับสนุน', 'warning');
       return;
     }
     if (!Number.isFinite(amount) || amount < 0) {
-      alert('กรุณากรอกยอดเงินให้ถูกต้อง');
+      showToast('กรุณากรอกยอดเงินให้ถูกต้อง', 'warning');
       return;
     }
     const ok = await postAction({

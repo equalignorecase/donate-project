@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext } from 'react';
+import type { ToastType, ConfirmOptions } from '@/app/components';
 
 export interface AdminUser {
   id?: string;
@@ -10,7 +11,8 @@ export interface AdminUser {
 }
 
 export interface AdminContextType {
-  showToast: (msg: string) => void;
+  showToast: (msg: string, type?: ToastType) => void;
+  showConfirm: (options: ConfirmOptions) => Promise<boolean>;
   currentUser: AdminUser | null;
   setCurrentUser: React.Dispatch<React.SetStateAction<AdminUser | null>>;
   refreshCounts: () => void;
@@ -23,6 +25,7 @@ export interface AdminContextType {
 
 export const AdminContext = createContext<AdminContextType>({
   showToast: () => {},
+  showConfirm: async () => false,
   currentUser: null,
   setCurrentUser: () => {},
   refreshCounts: () => {},

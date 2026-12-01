@@ -8,7 +8,10 @@ export { default as StatCard } from './StatCard';
 export type { StatCardProps } from './StatCard';
 
 export { default as Toast } from './Toast';
-export type { ToastProps } from './Toast';
+export type { ToastProps, ToastType } from './Toast';
+
+export { default as ConfirmDialog } from './ConfirmDialog';
+export type { ConfirmDialogProps, ConfirmOptions } from './ConfirmDialog';
 
 export { default as Modal } from './Modal';
 export type { ModalProps } from './Modal';

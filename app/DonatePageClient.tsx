@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowRight, Clock, Copy, Download,
+  AlertCircle, ArrowRight, Clock, Copy, Download,
   Check, CheckCheck, CircleHelp, ExternalLink,
   LoaderCircle,
   Moon, PlayCircle, RefreshCw, ShieldCheck, Sun, UploadCloud,
@@ -18,7 +18,12 @@ import {
   getMediaShareConfig,
   parseYouTubeUrl,
 } from '@/lib/media-share';
-import { getDonatePageProfile, type DonatePageProfile } from '@/lib/donate-page-profile';
+import {
+  buildDonateAccentVars,
+  getDonatePageProfile,
+  heroPositionToObjectPosition,
+  type DonatePageProfile,
+} from '@/lib/donate-page-profile';
 import { SocialPlatformIcon } from '@/app/components/SocialPlatformIcon';
 import { useDonationWidgets } from '@/lib/useDonationWidgets';
 import type { PromptPayResult } from '@/lib/services/promptpay';
@@ -99,6 +104,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
   const [statsRevision, setStatsRevision] = useState(0);
   const { data: widgets, error: widgetsError, retry: retryWidgets } = useDonationWidgets(statsRevision);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [info, setInfo] = useState<keyof typeof INFO>('help');
   const fileInput = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
@@ -137,7 +143,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
   }, [file]);
 
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.error) return;
     const timeout = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(timeout);
   }, [toast]);
@@ -283,6 +289,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
     setAmount(value);
     setQrData(null);
     setQrExpiresAt(null);
+    setSubmitError(null);
     removeFile();
     clearError('amount');
   }
@@ -293,6 +300,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
     setGuideMethod(null);
     setQrData(null);
     setQrExpiresAt(null);
+    setSubmitError(null);
     removeFile();
     setVoucher('');
     setErrors({});
@@ -305,6 +313,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
     submitting.current = true;
     setBusy(true);
     setToast(null);
+    setSubmitError(null);
     try {
       const nextQr = await createDonationQr(targetAmount);
       setQrData(nextQr);
@@ -312,7 +321,9 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
       setQrRemaining(QR_EXPIRY_SECONDS);
       setToast({ text: 'สร้าง QR ใหม่แล้ว กรุณาโอนเงินและแนบสลิปภายใน 5 นาที' });
     } catch (error) {
-      setToast({ text: error instanceof Error ? error.message : 'สร้าง QR ใหม่ไม่สำเร็จ', error: true });
+      const msg = error instanceof Error ? error.message : 'สร้าง QR ใหม่ไม่สำเร็จ';
+      setSubmitError(msg);
+      setToast({ text: msg, error: true });
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -355,6 +366,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
     submitting.current = true;
     setBusy(true);
     setToast(null);
+    setSubmitError(null);
     setUploadProgress(null);
     const submittedMediaUrl = mediaEnabled && attachMedia && parsedMedia ? parsedMedia.canonicalUrl : undefined;
     try {
@@ -381,7 +393,11 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
       setToast({ text: 'โดเนทสำเร็จ' });
       setStatsRevision((revision) => revision + 1);
     } catch (error) {
-      setToast({ text: error instanceof Error && !(error instanceof TypeError) ? error.message : 'ไม่สามารถยืนยันผลรายการได้ กรุณาตรวจสอบสถานะก่อนทำรายการซ้ำ', error: true });
+      const msg = error instanceof Error && !(error instanceof TypeError)
+        ? error.message
+        : 'ไม่สามารถยืนยันผลรายการได้ กรุณาตรวจสอบสถานะก่อนทำรายการซ้ำ';
+      setSubmitError(msg);
+      setToast({ text: msg, error: true });
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -462,8 +478,12 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
     infoDialog.current?.showModal();
   }
 
+  const accentVars = buildDonateAccentVars(profile.accentColor);
+  const quickAmounts = profile.quickAmounts;
+  const formHeadingText = profile.formTitle || `โดเนทให้ ${profile.name}`;
+
   return (
-    <div className={styles.page} data-theme={theme}>
+    <div className={styles.page} data-theme={theme} style={accentVars as React.CSSProperties}>
       <div className={styles.ambient} aria-hidden="true" />
       <div className={styles.hero}>
         {profile.heroUrl && !heroError && (
@@ -474,6 +494,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
             loading="eager"
             fetchPriority="high"
             referrerPolicy="no-referrer"
+            style={{ objectPosition: heroPositionToObjectPosition(profile.heroPosition) }}
             onError={() => setHeroError(true)}
           />
         )}
@@ -530,45 +551,71 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
             </div>
           </div>
 
-          <div className={styles.statsCard}>
-            <section className={styles.goalSection} aria-labelledby="donation-goal-heading" aria-busy={!widgets && !widgetsError}>
-              <h2 id="donation-goal-heading">{widgets?.goal.title || 'เป้าหมายโดเนท'}</h2>
-              {widgets ? <>
-                <div className={styles.goalAmounts}><strong>฿{moneyFormatter.format(widgets.goal.current)}</strong><span>/ ฿{moneyFormatter.format(widgets.goal.target)}</span></div>
-                <div className={styles.goalTrack} role="progressbar" aria-label={widgets.goal.title} aria-valuemin={0} aria-valuemax={widgets.goal.target} aria-valuenow={Math.min(widgets.goal.current, widgets.goal.target)} aria-valuetext={`${moneyFormatter.format(widgets.goal.current)} จาก ${moneyFormatter.format(widgets.goal.target)} บาท`}><span style={{ width: `${Math.min(100, goalPercent)}%` }} /></div>
-                <p className={styles.goalPercent}>{moneyFormatter.format(goalPercent)}%</p>
-              </> : <p className={styles.statsMessage}>{widgetsError ? 'โหลดเป้าหมายไม่สำเร็จ' : 'กำลังโหลดเป้าหมาย…'}</p>}
-              {widgetsError && <div className={styles.statsError}><span>{widgets ? 'อัปเดตข้อมูลไม่สำเร็จ' : 'กรุณาลองอีกครั้ง'}</span><button type="button" onClick={retryWidgets}>ลองใหม่</button></div>}
-            </section>
+          {(profile.showGoal || profile.showRanking) && (
+            <div className={styles.statsCard}>
+              {profile.showGoal && (
+                <section className={styles.goalSection} aria-labelledby="donation-goal-heading" aria-busy={!widgets && !widgetsError}>
+                  <h2 id="donation-goal-heading">{widgets?.goal.title || 'เป้าหมายโดเนท'}</h2>
+                  {widgets ? <>
+                    <div className={styles.goalAmounts}><strong>฿{moneyFormatter.format(widgets.goal.current)}</strong><span>/ ฿{moneyFormatter.format(widgets.goal.target)}</span></div>
+                    <div className={styles.goalTrack} role="progressbar" aria-label={widgets.goal.title} aria-valuemin={0} aria-valuemax={widgets.goal.target} aria-valuenow={Math.min(widgets.goal.current, widgets.goal.target)} aria-valuetext={`${moneyFormatter.format(widgets.goal.current)} จาก ${moneyFormatter.format(widgets.goal.target)} บาท`}><span style={{ width: `${Math.min(100, goalPercent)}%` }} /></div>
+                    <p className={styles.goalPercent}>{moneyFormatter.format(goalPercent)}%</p>
+                  </> : <p className={styles.statsMessage}>{widgetsError ? 'โหลดเป้าหมายไม่สำเร็จ' : 'กำลังโหลดเป้าหมาย…'}</p>}
+                  {widgetsError && <div className={styles.statsError}><span>{widgets ? 'อัปเดตข้อมูลไม่สำเร็จ' : 'กรุณาลองอีกครั้ง'}</span><button type="button" onClick={retryWidgets}>ลองใหม่</button></div>}
+                </section>
+              )}
 
-            <section className={styles.rankingSection} aria-labelledby="donation-ranking-heading" aria-busy={!widgets && !widgetsError}>
-              <h2 id="donation-ranking-heading">อันดับโดเนทสะสม</h2>
-              {widgets ? widgets.allTime.length > 0 ? <>
-                <ol className={styles.rankingList} role="list">
-                  {widgets.allTime.slice(0, 3).map((donor, index) => <li key={donor.name}><span className={styles.donorRank} aria-label={`อันดับ ${index + 1}`}>{index + 1}</span><span className={styles.donorName} title={donor.name}>{donor.name}</span><strong>฿{moneyFormatter.format(donor.amount)}</strong></li>)}
-                </ol>
-                <p className={styles.statsFootnote}>รวมยอดตามชื่อผู้โดเนท · สะสมทั้งหมด</p>
-              </> : <p className={styles.statsMessage}>ยังไม่มีรายการโดเนท</p> : <p className={styles.statsMessage}>{widgetsError ? 'โหลดอันดับไม่สำเร็จ' : 'กำลังโหลดอันดับ…'}</p>}
-            </section>
-          </div>
-
-          <section className={styles.guideCard} aria-labelledby="donation-guide-heading">
-            <div className={styles.guideHeader}>
-              <h2 id="donation-guide-heading">วิธีโดเนท</h2>
+              {profile.showRanking && (
+                <section className={styles.rankingSection} aria-labelledby="donation-ranking-heading" aria-busy={!widgets && !widgetsError}>
+                  <h2 id="donation-ranking-heading">อันดับโดเนทสะสม</h2>
+                  {widgets ? widgets.allTime.length > 0 ? <>
+                    <ol className={styles.rankingList} role="list">
+                      {widgets.allTime.slice(0, 3).map((donor, index) => <li key={donor.name}><span className={styles.donorRank} aria-label={`อันดับ ${index + 1}`}>{index + 1}</span><span className={styles.donorName} title={donor.name}>{donor.name}</span><strong>฿{moneyFormatter.format(donor.amount)}</strong></li>)}
+                    </ol>
+                    <p className={styles.statsFootnote}>รวมยอดตามชื่อผู้โดเนท · สะสมทั้งหมด</p>
+                  </> : <p className={styles.statsMessage}>ยังไม่มีรายการโดเนท</p> : <p className={styles.statsMessage}>{widgetsError ? 'โหลดอันดับไม่สำเร็จ' : 'กำลังโหลดอันดับ…'}</p>}
+                </section>
+              )}
             </div>
-            <div id="donation-guide-content" className={styles.guideContent}>
-              <div className={styles.guideMethods} role="group" aria-label="เลือกอ่านวิธีโดเนทตามช่องทาง">
-                {METHODS.map(({ id, name: label }) => <button type="button" key={id} aria-label={`วิธีโดเนทผ่าน ${label}`} aria-pressed={visibleGuide === id} onClick={() => setGuideMethod(id)}>{label}</button>)}
+          )}
+
+          {profile.showGuide && (
+            <section className={styles.guideCard} aria-labelledby="donation-guide-heading">
+              <div className={styles.guideHeader}>
+                <h2 id="donation-guide-heading">วิธีโดเนท</h2>
               </div>
-              <ol className={styles.guideSteps} role="list">
-                {DONATION_GUIDES[visibleGuide].map(({ title, description }, index) => <li key={`${visibleGuide}-${index}`}><span className={styles.guideNumber} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span><div><h4>{title}</h4><p>{description}</p></div></li>)}
-              </ol>
-            </div>
-          </section>
+              <div id="donation-guide-content" className={styles.guideContent}>
+                <div className={styles.guideMethods} role="group" aria-label="เลือกอ่านวิธีโดเนทตามช่องทาง">
+                  {METHODS.map(({ id, name: label }) => <button type="button" key={id} aria-label={`วิธีโดเนทผ่าน ${label}`} aria-pressed={visibleGuide === id} onClick={() => setGuideMethod(id)}>{label}</button>)}
+                </div>
+                <ol className={styles.guideSteps} role="list">
+                  {DONATION_GUIDES[visibleGuide].map(({ title, description }, index) => <li key={`${visibleGuide}-${index}`}><span className={styles.guideNumber} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span><div><h4>{title}</h4><p>{description}</p></div></li>)}
+                </ol>
+              </div>
+            </section>
+          )}
         </section>
 
         <section className={styles.formCard} aria-labelledby="form-heading">
-          <div className={styles.cardHeader}><h2 id="form-heading">โดเนทให้ {profile.name}</h2></div>
+          <div className={styles.cardHeader}>
+            <h2 id="form-heading">{formHeadingText}</h2>
+            {!receipt && method === 'promptpay' && profile.showSteps && (
+              <ol className={styles.stepBar} aria-label="ขั้นตอนการโดเนท">
+                <li className={`${styles.stepItem} ${qrData ? styles.stepDone : styles.stepActive}`}>
+                  <span className={styles.stepDot}>{qrData ? <Check size={11} strokeWidth={3} /> : '1'}</span>
+                  <span>ข้อมูล &amp; ยอด</span>
+                </li>
+                <li className={`${styles.stepItem} ${qrData && file ? styles.stepDone : qrData ? styles.stepActive : ''}`}>
+                  <span className={styles.stepDot}>{qrData && file ? <Check size={11} strokeWidth={3} /> : '2'}</span>
+                  <span>โอนผ่าน QR</span>
+                </li>
+                <li className={`${styles.stepItem} ${qrData && file ? styles.stepActive : ''}`}>
+                  <span className={styles.stepDot}>3</span>
+                  <span>ยืนยันสลิป</span>
+                </li>
+              </ol>
+            )}
+          </div>
           {receipt ? (
             <div className={styles.success}>
               <div className={styles.successIcon}><CheckCheck size={38} /></div>
@@ -711,7 +758,7 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
                   {errors.method && <p className={styles.error}>{errors.method}</p>}
                   {method === 'promptpay' ? <>
                   <div className={styles.labelRow}><label className={styles.label} htmlFor="donation-amount">จำนวนเงิน <span>*</span></label><span>เริ่มต้น {minAmount.toLocaleString('th-TH')} บาท</span></div>
-                  <div className={styles.amounts} role="group" aria-label="จำนวนเงินสำเร็จรูป">{AMOUNTS.map((value) => <button type="button" key={value} disabled={value < minAmount} aria-pressed={Number(amount) === value} className={`${styles.amountButton} ${Number(amount) === value ? styles.amountSelected : ''}`} onClick={() => changeAmount(String(value))}><span className={styles.baht}>฿</span>{value}</button>)}</div>
+                  <div className={styles.amounts} role="group" aria-label="จำนวนเงินสำเร็จรูป">{quickAmounts.map((value) => <button type="button" key={value} disabled={value < minAmount} aria-pressed={Number(amount) === value} className={`${styles.amountButton} ${Number(amount) === value ? styles.amountSelected : ''}`} onClick={() => changeAmount(String(value))}><span className={styles.baht}>฿</span>{value}</button>)}</div>
                   <div className={styles.customAmount}><span>฿</span><input id="donation-amount" type="number" inputMode="decimal" min={minAmount} max="1000000" step="0.01" placeholder="ระบุจำนวนเงินเอง" value={amount} onChange={(event) => changeAmount(event.target.value)} aria-label="จำนวนเงินสนับสนุน กำหนดเอง" aria-required="true" aria-invalid={!!errors.amount} aria-describedby={errors.amount ? 'amount-error' : undefined} /><span>บาท</span></div>
                   {errors.amount && <p className={styles.error} id="amount-error">{errors.amount}</p>}
                   </> : <p className={styles.paymentHint}>ยอดโดเนทตามเงินที่รับได้จริงจากซอง</p>}
@@ -777,6 +824,15 @@ export default function DonatePageClient({ initialProfile }: { initialProfile: D
                 </> : null}
 
                 <div className={styles.formBottom}>
+                  {submitError && (
+                    <div className={styles.submitErrorBanner} role="alert">
+                      <AlertCircle size={17} aria-hidden="true" />
+                      <span>{submitError}</span>
+                      <button type="button" onClick={() => setSubmitError(null)} aria-label="ปิดข้อความผิดพลาด">
+                        <X size={14} />
+                      </button>
+                    </div>
+                  )}
                   <div className={styles.total}><span>ยอดโดเนท</span>{method === 'promptpay' ? <strong>฿{displayAmount}<span> THB</span></strong> : <span>ตามยอดที่รับได้จากซอง</span>}</div>
                   <button className={styles.submitButton} type="submit" disabled={busy || isQrExpired || !!errors.name || !!errors.message}>{busy ? <><LoaderCircle size={20} className={styles.spinner} />{method === 'truemoney' ? 'กำลังรับซองของขวัญ…' : uploadProgress ? (uploadProgress.stage === 'uploading' ? `กำลังอัปโหลดสลิป ${uploadProgress.percent}%…` : 'กำลังตรวจสอบสลิป…') : qrData ? 'กำลังตรวจสอบสลิป…' : 'กำลังสร้าง QR…'}</> : <>{method === 'truemoney' ? 'ยืนยันซองของขวัญ' : isQrExpired ? 'QR หมดอายุแล้ว' : qrData ? `ยืนยันสลิป ฿${displayAmount}` : `สร้าง QR พร้อมเพย์ ฿${displayAmount}`}<ArrowRight size={19} className={styles.submitArrow} /></>}</button>
                   <p className={styles.paymentNotice}><ShieldCheck size={13} />{method === 'truemoney' ? 'กดยืนยันเพื่อรับเงินจริงจากซองของขวัญ' : 'ยืนยันการสนับสนุนหลังตรวจสอบสลิปสำเร็จ'}</p>

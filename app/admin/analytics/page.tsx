@@ -123,7 +123,7 @@ function AnalyticsPageContent() {
 
       showToast('ดาวน์โหลดรายงาน CSV เรียบร้อยแล้ว!');
     } catch (e: any) {
-      alert('ส่งออกรายงานไม่สำเร็จ: ' + e.message);
+      showToast('ส่งออกรายงานไม่สำเร็จ: ' + e.message, 'error');
     }
   };
 

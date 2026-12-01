@@ -239,6 +239,32 @@ export async function DELETE(request: Request) {
       });
     }
 
+    let bulkIds: string[] = [];
+    const idsParam = searchParams.get('ids');
+    if (idsParam) {
+      bulkIds = idsParam.split(',').map((item) => item.trim()).filter(Boolean);
+    } else if (!id) {
+      const body = await request.json().catch(() => null);
+      if (Array.isArray(body?.ids)) {
+        bulkIds = body.ids.map((item: unknown) => String(item ?? '').trim()).filter(Boolean);
+      }
+    }
+
+    if (bulkIds.length > 0) {
+      const uniqueIds = Array.from(new Set(bulkIds));
+      const { error, count } = await supabaseAdmin
+        .from('donations')
+        .delete({ count: 'exact' })
+        .in('id', uniqueIds);
+
+      if (error) throw error;
+      return NextResponse.json({
+        success: true,
+        message: `ลบรายการโดเนทที่เลือก ${count ?? uniqueIds.length} รายการเรียบร้อยแล้ว`,
+        count: count ?? uniqueIds.length
+      });
+    }
+
     if (!id) {
       return NextResponse.json({ success: false, message: 'ไม่พบ ID รายการโดเนท' }, { status: 400 });
     }

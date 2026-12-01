@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Trash2, Edit3, RefreshCw, X, AlertTriangle, MoreHorizontal, Play, Download, SkipForward, ExternalLink } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
@@ -9,13 +9,16 @@ import { Skeleton } from '@/app/components';
 import { useAdmin } from '../AdminContext';
 
 export default function AdminDonationsPage() {
-  const { showToast, handleUnauthorized, refreshCounts } = useAdmin();
+  const { showToast, showConfirm, handleUnauthorized, refreshCounts } = useAdmin();
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [donations, setDonations] = useState<Donation[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'verified' | 'pending' | 'failed'>('all');
   const [openMenuId, setOpenMenuId] = useState<string | number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isBulkDeleting, setIsBulkDeleting] = useState<boolean>(false);
+  const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -163,7 +166,7 @@ export default function AdminDonationsPage() {
         showToast(data.message);
       }
     } catch (e: any) {
-      alert('เกิดข้อผิดพลาด: ' + e.message);
+      showToast('เกิดข้อผิดพลาด: ' + e.message, 'error');
     }
   };
 
@@ -189,10 +192,10 @@ export default function AdminDonationsPage() {
       if (data.success) {
         showToast(`เล่นซ้ำการแจ้งเตือนของ ${item.name || 'ไม่ระบุชื่อ'} (฿${item.amount}) แล้ว!`);
       } else {
-        alert(data.message || 'เล่นซ้ำการแจ้งเตือนไม่สำเร็จ');
+        showToast(data.message || 'เล่นซ้ำการแจ้งเตือนไม่สำเร็จ', 'error');
       }
     } catch (e: any) {
-      alert('เกิดข้อผิดพลาด: ' + e.message);
+      showToast('เกิดข้อผิดพลาด: ' + e.message, 'error');
     }
   };
 
@@ -232,7 +235,7 @@ export default function AdminDonationsPage() {
     e.preventDefault();
     const parsedAmount = parseFloat(formAmount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert('กรุณาระบุยอดเงินให้ถูกต้อง (มากกว่า 0 บาท)');
+      showToast('กรุณาระบุยอดเงินให้ถูกต้อง (มากกว่า 0 บาท)', 'warning');
       return;
     }
 
@@ -263,10 +266,10 @@ export default function AdminDonationsPage() {
         setIsCreateOpen(false);
         fetchDonations();
       } else {
-        alert(data.message || 'เพิ่มรายการไม่สำเร็จ');
+        showToast(data.message || 'เพิ่มรายการไม่สำเร็จ', 'error');
       }
     } catch (err: any) {
-      alert('เกิดข้อผิดพลาด: ' + err.message);
+      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -279,7 +282,7 @@ export default function AdminDonationsPage() {
 
     const parsedAmount = parseFloat(formAmount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert('กรุณาระบุยอดเงินให้ถูกต้อง (มากกว่า 0 บาท)');
+      showToast('กรุณาระบุยอดเงินให้ถูกต้อง (มากกว่า 0 บาท)', 'warning');
       return;
     }
 
@@ -311,10 +314,10 @@ export default function AdminDonationsPage() {
         setIsEditOpen(false);
         fetchDonations();
       } else {
-        alert(data.message || 'แก้ไขข้อมูลไม่สำเร็จ');
+        showToast(data.message || 'แก้ไขข้อมูลไม่สำเร็จ', 'error');
       }
     } catch (err: any) {
-      alert('เกิดข้อผิดพลาด: ' + err.message);
+      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -342,10 +345,10 @@ export default function AdminDonationsPage() {
         setSelectedDonation(null);
         fetchDonations();
       } else {
-        alert(data.message || 'ลบรายการไม่สำเร็จ');
+        showToast(data.message || 'ลบรายการไม่สำเร็จ', 'error');
       }
     } catch (err: any) {
-      alert('เกิดข้อผิดพลาด: ' + err.message);
+      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -370,10 +373,10 @@ export default function AdminDonationsPage() {
         setIsClearFailedOpen(false);
         fetchDonations();
       } else {
-        alert(data.message || 'ลบรายการไม่สำเร็จ');
+        showToast(data.message || 'ลบรายการไม่สำเร็จ', 'error');
       }
     } catch (err: any) {
-      alert('เกิดข้อผิดพลาด: ' + err.message);
+      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -432,6 +435,101 @@ export default function AdminDonationsPage() {
     const start = (validCurrentPage - 1) * pageSize;
     return filteredDonations.slice(start, start + pageSize);
   }, [filteredDonations, validCurrentPage, pageSize]);
+
+  // Prune selected IDs that no longer exist in loaded donations
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const existing = new Set(donations.map((d) => String(d.id)));
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (existing.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
+    });
+  }, [donations]);
+
+  const pageIds = useMemo(
+    () => paginatedDonations.map((d) => String(d.id)),
+    [paginatedDonations]
+  );
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
+  const somePageSelected = pageIds.some((id) => selectedIds.has(id));
+
+  useEffect(() => {
+    if (headerCheckboxRef.current) {
+      headerCheckboxRef.current.indeterminate = somePageSelected && !allPageSelected;
+    }
+  }, [somePageSelected, allPageSelected]);
+
+  const toggleSelectRow = (id: string | number) => {
+    const key = String(id);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleSelectPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) {
+        pageIds.forEach((id) => next.delete(id));
+      } else {
+        pageIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => {
+    setSelectedIds(new Set(filteredDonations.map((d) => String(d.id))));
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0 || isBulkDeleting) return;
+    const count = selectedIds.size;
+    const confirmed = await showConfirm({
+      title: 'ยืนยันการลบหลายรายการ',
+      message: `ต้องการลบประวัติโดเนทที่เลือกทั้งหมด ${count} รายการใช่หรือไม่?\nการกระทำนี้ไม่สามารถย้อนกลับได้`,
+      confirmText: `ลบ ${count} รายการ`,
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    setIsBulkDeleting(true);
+    try {
+      const res = await fetch('/api/admin/donations', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
+      });
+
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message || `ลบรายการที่เลือก ${count} รายการเรียบร้อยแล้ว`);
+        setSelectedIds(new Set());
+        fetchDonations();
+      } else {
+        showToast(data.message || 'ลบรายการไม่สำเร็จ', 'error');
+      }
+    } catch (err: any) {
+      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
 
   const startIndex = filteredDonations.length === 0 ? 0 : (validCurrentPage - 1) * pageSize + 1;
   const endIndex = Math.min(validCurrentPage * pageSize, filteredDonations.length);
@@ -618,11 +716,83 @@ export default function AdminDonationsPage() {
         </div>
       </div>
 
+      {/* Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div
+          role="region"
+          aria-label="จัดการรายการที่เลือก"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px',
+            padding: '10px 14px',
+            marginBottom: '14px',
+            borderRadius: '12px',
+            border: '1px solid var(--accent-line, rgba(124, 58, 237, 0.35))',
+            background: 'var(--bg-subtle)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: '13.5px', color: 'var(--text-main)' }}>
+              เลือกแล้ว {selectedIds.size} รายการ
+            </strong>
+            {filteredDonations.length > selectedIds.size && (
+              <button
+                type="button"
+                className="btn secondary sm"
+                onClick={selectAllFiltered}
+                disabled={isBulkDeleting}
+              >
+                เลือกทั้งหมดตามตัวกรอง ({filteredDonations.length})
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn secondary sm"
+              onClick={clearSelection}
+              disabled={isBulkDeleting}
+            >
+              ล้างการเลือก
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => void handleBulkDelete()}
+            disabled={isBulkDeleting}
+            style={{
+              background: '#e11d48',
+              color: '#fff',
+              borderColor: '#e11d48',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <Trash2 size={14} />
+            <span>{isBulkDeleting ? 'กำลังลบ...' : `ลบที่เลือก (${selectedIds.size})`}</span>
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       <div className="table-responsive">
         <table>
           <thead>
             <tr>
+              <th style={{ width: '40px', textAlign: 'center' }}>
+                <input
+                  ref={headerCheckboxRef}
+                  type="checkbox"
+                  checked={allPageSelected}
+                  onChange={toggleSelectPage}
+                  disabled={isLoading || paginatedDonations.length === 0}
+                  aria-label="เลือกทั้งหมดในหน้านี้"
+                  style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--accent, #7c3aed)' }}
+                />
+              </th>
               <th>วัน-เวลา</th>
               <th>ชื่อผู้สนับสนุน</th>
               <th>ยอดเงิน</th>
@@ -636,6 +806,7 @@ export default function AdminDonationsPage() {
             {isLoading ? (
               Array.from({ length: 6 }).map((_, idx) => (
                 <tr key={`skeleton-${idx}`} aria-hidden="true">
+                  <td style={{ textAlign: 'center' }}><Skeleton width="16px" height="16px" radius="4px" /></td>
                   <td><Skeleton width="115px" height="15px" /></td>
                   <td><Skeleton width="130px" height="15px" /></td>
                   <td><Skeleton width="75px" height="16px" /></td>
@@ -652,13 +823,33 @@ export default function AdminDonationsPage() {
               ))
             ) : paginatedDonations.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '36px' }}>
+                <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '36px' }}>
                   {searchQuery || filterStatus !== 'all' ? 'ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา' : 'ยังไม่มีรายการโดเนท'}
                 </td>
               </tr>
             ) : (
-              paginatedDonations.map((item) => (
-                <tr key={item.id} style={item.status === 'failed' ? { background: 'var(--danger-soft)' } : {}}>
+              paginatedDonations.map((item) => {
+                const isRowSelected = selectedIds.has(String(item.id));
+                return (
+                <tr
+                  key={item.id}
+                  style={
+                    isRowSelected
+                      ? { background: 'rgba(124, 58, 237, 0.1)' }
+                      : item.status === 'failed'
+                        ? { background: 'var(--danger-soft)' }
+                        : {}
+                  }
+                >
+                  <td style={{ textAlign: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={isRowSelected}
+                      onChange={() => toggleSelectRow(item.id)}
+                      aria-label={`เลือกรายการของ ${item.name || 'ไม่ระบุชื่อ'}`}
+                      style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--accent, #7c3aed)' }}
+                    />
+                  </td>
                   <td style={{ whiteSpace: 'nowrap', fontSize: '12px', color: 'var(--text-muted)' }}>
                     {item.created_at ? new Date(item.created_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) : '-'}
                   </td>
@@ -782,7 +973,8 @@ export default function AdminDonationsPage() {
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

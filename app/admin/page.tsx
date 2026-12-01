@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { SkipForward, Pause, Play, Send } from 'lucide-react';
+import { SkipForward, Pause, Play, Send, Copy, Check, ExternalLink, Monitor } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { Donation } from '@/lib/types/database';
 import { StatCard, StatCardSkeleton, Skeleton } from '@/app/components';
@@ -31,6 +31,30 @@ function AdminOverviewContent() {
   const [recentDonations, setRecentDonations] = useState<Donation[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isQueuePaused, setIsQueuePaused] = useState<boolean>(false);
+  const [copiedObsPath, setCopiedObsPath] = useState<string | null>(null);
+
+  const obsOverlays = useMemo(() => [
+    { label: 'Alert แจ้งเตือนโดเนท', path: '/overlay', hint: '1920x1080' },
+    { label: 'หลอดเป้าหมาย (Goal)', path: '/overlay/goal', hint: '800x260' },
+    { label: 'อันดับผู้สนับสนุน (Supporters)', path: '/overlay/supporters', hint: '500x450' },
+    { label: 'จับเวลา (Subathon Timer)', path: '/overlay/timer', hint: '600x260' },
+    { label: 'Valorant Rank', path: '/overlay/valorant', hint: '500x200' },
+    { label: 'การ์ด QR พร้อมเพย์', path: '/overlay/qr', hint: '420x520' },
+    { label: 'รวมทุกวิดเจ็ต (Scene)', path: '/overlay/scene', hint: '1920x1080' },
+  ], []);
+
+  const handleCopyObsUrl = async (path: string, label: string) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const fullUrl = `${origin}${path}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedObsPath(path);
+      showToast(`คัดลอกลิงก์ ${label} แล้ว`);
+      setTimeout(() => setCopiedObsPath((prev) => (prev === path ? null : prev)), 2000);
+    } catch {
+      showToast('คัดลอกลิงก์ไม่สำเร็จ');
+    }
+  };
 
   const [testName, setTestName] = useState<string>('Naaa ผู้สนับสนุนตัวอย่าง');
   const [testAmount, setTestAmount] = useState<string>('50');
@@ -150,7 +174,7 @@ function AdminOverviewContent() {
         showToast(data.message);
       }
     } catch (e: any) {
-      alert('เกิดข้อผิดพลาด: ' + e.message);
+      showToast('เกิดข้อผิดพลาด: ' + e.message, 'error');
     }
   };
 
@@ -194,10 +218,10 @@ function AdminOverviewContent() {
         showToast('ส่ง Test Alert ขึ้นหน้าจอ OBS เรียบร้อยแล้ว!');
         refreshCounts();
       } else {
-        alert(data.message || 'ส่ง Test Alert ไม่สำเร็จ');
+        showToast(data.message || 'ส่ง Test Alert ไม่สำเร็จ', 'error');
       }
     } catch (e: any) {
-      alert('เกิดข้อผิดพลาด: ' + e.message);
+      showToast('เกิดข้อผิดพลาด: ' + e.message, 'error');
     }
   };
 
@@ -417,6 +441,68 @@ function AdminOverviewContent() {
             </table>
           </div>
         )}
+      </div>
+
+      {/* OBS Quick Hub */}
+      <div className="panel">
+        <div className="panel-header">
+          <h2 className="panel-title">
+            <Monitor size={18} />
+            ลิงก์ OBS ทั้งหมด (OBS Quick Hub)
+          </h2>
+          <Link href="/admin/widgets" className="btn secondary sm" style={{ textDecoration: 'none' }}>
+            แต่งวิดเจ็ต
+          </Link>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
+          {obsOverlays.map((item) => (
+            <div
+              key={item.path}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                border: '1px solid var(--border)',
+                background: 'var(--bg-subtle)',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {item.label}
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                  {item.path} · {item.hint}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className={`btn sm ${copiedObsPath === item.path ? 'primary' : 'secondary'}`}
+                  onClick={() => void handleCopyObsUrl(item.path, item.label)}
+                  aria-label={`คัดลอกลิงก์ ${item.label}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '34px' }}
+                >
+                  {copiedObsPath === item.path ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copiedObsPath === item.path ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                </button>
+                <a
+                  href={item.path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn secondary sm"
+                  aria-label={`เปิด ${item.label}`}
+                  title="เปิดในแท็บใหม่"
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', padding: 0, textDecoration: 'none' }}
+                >
+                  <ExternalLink size={14} />
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* OBS Setup Instructions Guide */}

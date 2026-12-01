@@ -1,10 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import './admin.css';
 import { supabase } from '@/lib/supabaseClient';
-import { Sidebar, MobileTopBar, Toast, SessionWatcher } from '@/app/components';
+import {
+  Sidebar,
+  MobileTopBar,
+  Toast,
+  ConfirmDialog,
+  SessionWatcher,
+  type ToastType,
+  type ConfirmOptions,
+} from '@/app/components';
 import { AdminContext } from './AdminContext';
 
 export default function AdminLayout({
@@ -15,7 +23,12 @@ export default function AdminLayout({
   const pathname = usePathname();
   const [currentUser, setCurrentUser] = useState<{ username: string; displayName?: string } | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    options: ConfirmOptions;
+    resolve: (result: boolean) => void;
+  } | null>(null);
   const [donationCount, setDonationCount] = useState<number>(0);
   const [blacklistCount, setBlacklistCount] = useState<number>(0);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -47,9 +60,23 @@ export default function AdminLayout({
     });
   }, []);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 4000);
+  const showToast = useCallback((msg: string, type: ToastType = 'success') => {
+    setToast({ message: msg, type });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 4200);
+  }, []);
+
+  const showConfirm = useCallback((options: ConfirmOptions) => {
+    return new Promise<boolean>((resolve) => {
+      setConfirmState({ options, resolve });
+    });
+  }, []);
+
+  const handleConfirmResult = useCallback((accepted: boolean) => {
+    setConfirmState((current) => {
+      if (current) current.resolve(accepted);
+      return null;
+    });
   }, []);
 
   const handleUnauthorized = useCallback(async () => {
@@ -157,6 +184,7 @@ export default function AdminLayout({
     <AdminContext.Provider
       value={{
         showToast,
+        showConfirm,
         currentUser,
         setCurrentUser,
         refreshCounts: fetchCounts,
@@ -197,7 +225,19 @@ export default function AdminLayout({
           </div>
 
           {/* Toast Notification */}
-          <Toast message={toastMessage} />
+          <Toast
+            message={toast?.message ?? null}
+            type={toast?.type ?? 'success'}
+            onClose={() => setToast(null)}
+          />
+
+          {/* Custom Confirm Dialog */}
+          <ConfirmDialog
+            open={Boolean(confirmState)}
+            options={confirmState?.options ?? null}
+            onConfirm={() => handleConfirmResult(true)}
+            onCancel={() => handleConfirmResult(false)}
+          />
         </div>
       </div>
     </AdminContext.Provider>

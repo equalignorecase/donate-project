@@ -7,7 +7,7 @@ import '../overlay/overlay.css';
 import '../overlay/widgets.css';
 import './customizer.css';
 import { AlertSettings } from '@/lib/types/database';
-import { Sidebar, MobileTopBar } from '@/app/components';
+import { Sidebar, MobileTopBar, Toast, ConfirmDialog, type ToastType } from '@/app/components';
 import AlertCard, { getAlertTier, TEXT_GRADIENT_PRESETS } from '@/app/overlay/alert/AlertCard';
 import { amountToThaiWords } from '@/lib/thaiNumber';
 import { ALERT_SOUND_PRESETS } from '@/lib/constants';
@@ -440,7 +440,8 @@ export default function CustomizerPage() {
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [previewAnimState, setPreviewAnimState] = useState<string>('show');
   const previewTimersRef = useRef<NodeJS.Timeout[]>([]);
-  const [toastMessage, setToastMessage] = useState<string>('');
+  const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [obsUrl, setObsUrl] = useState<string>('http://localhost:3000/overlay');
   const [currentUser, setCurrentUser] = useState<{ username: string; displayName?: string } | null>(null);
@@ -629,9 +630,9 @@ export default function CustomizerPage() {
       .catch(err => console.warn('Could not load settings:', err));
   }, []);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 3500);
+  const showToast = (msg: string, type: ToastType = 'success') => {
+    setToast({ message: msg, type });
+    setTimeout(() => setToast(null), 3800);
   };
 
   const updateField = (key: keyof AlertSettings, value: any) => {
@@ -721,10 +722,10 @@ export default function CustomizerPage() {
       if (data.success) {
         showToast('ส่ง Test Alert ไปยัง OBS Studio เรียบร้อยแล้ว');
       } else {
-        alert(data.message || 'เกิดข้อผิดพลาดในการส่ง Test Alert');
+        showToast(data.message || 'เกิดข้อผิดพลาดในการส่ง Test Alert', 'error');
       }
     } catch (err: any) {
-      alert('เกิดข้อผิดพลาด: ' + err.message);
+      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
     }
   };
 
@@ -776,10 +777,13 @@ export default function CustomizerPage() {
   };
 
   const handleResetDefault = () => {
-    if (confirm('ต้องการคืนค่าเริ่มต้นทั้งหมดใช่หรือไม่?')) {
-      applyPreset('modern_light');
-      showToast('คืนค่าสไตล์เริ่มต้นแล้ว อย่าลืมกดบันทึกนะคะ');
-    }
+    setConfirmResetOpen(true);
+  };
+
+  const confirmResetDefault = () => {
+    setConfirmResetOpen(false);
+    applyPreset('modern_light');
+    showToast('คืนค่าสไตล์เริ่มต้นแล้ว อย่าลืมกดบันทึกนะคะ');
   };
 
   const handleCopyObsUrl = () => {
@@ -3349,9 +3353,24 @@ export default function CustomizerPage() {
         </div>
 
         {/* Toast Notification */}
-        <div className={`toast ${toastMessage ? 'show success' : ''}`}>
-          {toastMessage}
-        </div>
+        <Toast
+          message={toast?.message ?? null}
+          type={toast?.type ?? 'success'}
+          onClose={() => setToast(null)}
+        />
+
+        {/* Custom Confirm Dialog */}
+        <ConfirmDialog
+          open={confirmResetOpen}
+          options={{
+            title: 'ยืนยันการคืนค่าเริ่มต้น',
+            message: 'ต้องการคืนค่าเริ่มต้นทั้งหมดใช่หรือไม่?',
+            confirmText: 'คืนค่าเริ่มต้น',
+            danger: true,
+          }}
+          onConfirm={confirmResetDefault}
+          onCancel={() => setConfirmResetOpen(false)}
+        />
       </div>
     </div>
   );
