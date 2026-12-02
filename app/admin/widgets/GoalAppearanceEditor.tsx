@@ -22,7 +22,12 @@ import {
   BatteryCharging,
   Flame,
   Pill,
-  Heart
+  Heart,
+  Minus,
+  Crosshair,
+  Gauge,
+  Brackets,
+  Gamepad2
 } from 'lucide-react';
 import {
   GoalAppearance,
@@ -90,6 +95,12 @@ const styleOptions = [
   { style: 'hud', label: 'HUD', desc: 'กรอบตัดมุมสองชั้น', icon: Zap },
   { style: 'milestone', label: 'Milestone', desc: 'จุดหมายทุก 25%', icon: Target },
   { style: 'floating', label: 'Floating Label', desc: 'ป้ายยอดเงินตามปลายหลอด', icon: ArrowRight },
+  { style: 'hairline', label: 'Hairline Minimal', desc: 'เส้นบางเฉียบ 6px มินิมอล', icon: Minus },
+  { style: 'compact', label: 'Inline Compact', desc: 'แถบแนวนอนเดียวกะทัดรัด', icon: Pill },
+  { style: 'tactical', label: 'Tactical FPS', desc: 'ขอบเหลี่ยม + ขีดสเกล Valorant', icon: Crosshair },
+  { style: 'skew', label: 'Nitro Skew', desc: 'หลอดเฉียงสปีด -18°', icon: Gauge },
+  { style: 'bracket', label: 'Cyber Bracket', desc: 'วงเล็บเหลี่ยม [ ] หัว-ท้าย', icon: Brackets },
+  { style: 'pixel', label: 'Retro 8-Bit', desc: 'ขอบหยักพิกเซลเกมเก่า', icon: Gamepad2 },
 ] as const;
 
 const shapeOptions = [

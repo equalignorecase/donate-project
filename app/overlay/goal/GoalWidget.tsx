@@ -44,15 +44,21 @@ export default function GoalWidget({
   const isHUD = appearance.goal_bar_style === 'hud';
   const isMilestone = appearance.goal_bar_style === 'milestone';
   const isFloating = appearance.goal_bar_style === 'floating';
-  const isFlat = ['slim', 'segmented', 'hud', 'milestone', 'floating'].includes(appearance.goal_bar_style);
+  const isHairline = appearance.goal_bar_style === 'hairline';
+  const isCompact = appearance.goal_bar_style === 'compact';
+  const isTactical = appearance.goal_bar_style === 'tactical';
+  const isSkew = appearance.goal_bar_style === 'skew';
+  const isBracket = appearance.goal_bar_style === 'bracket';
+  const isPixel = appearance.goal_bar_style === 'pixel';
+  const isFlat = ['slim', 'segmented', 'hud', 'milestone', 'floating', 'hairline', 'compact', 'tactical', 'skew', 'bracket', 'pixel'].includes(appearance.goal_bar_style);
   const isSegmented = appearance.goal_bar_style === 'segmented';
   const hasGloss = !isFlat && appearance.goal_bar_style !== 'minimal';
   const barRadiusRaw = Number(appearance.goal_bar_radius ?? 50);
   const barRadius = Number.isFinite(barRadiusRaw) ? Math.max(0, barRadiusRaw) : 50;
-  const trackPadding = isHUD ? 3 : isFlat ? 0 : 4;
-  const isPillBar = barRadius >= 40;
-  const trackRadius = isPillBar ? '9999px' : `${barRadius}px`;
-  const fillRadius = isPillBar ? '9999px' : `${Math.max(0, barRadius - trackPadding)}px`;
+  const trackPadding = isHUD || isTactical || isPixel ? 3 : isFlat ? 0 : 4;
+  const isPillBar = barRadius >= 40 && !isTactical && !isPixel;
+  const trackRadius = isTactical || isPixel ? '0px' : isPillBar ? '9999px' : `${barRadius}px`;
+  const fillRadius = isTactical || isPixel ? '0px' : isPillBar ? '9999px' : `${Math.max(0, barRadius - trackPadding)}px`;
 
   // Unfilled Track: สีดำแบบโปร่งแสงพร้อม backdrop blur เมื่อหลอดยังไม่เต็ม
   const trackBlur = Math.max(0, Math.min(40, Number(appearance.goal_track_blur ?? 12)));
@@ -503,8 +509,100 @@ export default function GoalWidget({
         return renderPixelHeartsShape();
       case 'bar':
       default:
+        if (isCompact) {
+          return (
+            <div
+              className="goal-inline-compact"
+              style={{
+                background: trackBg,
+                borderColor: hexToRgba(barStart, 0.35),
+                color: appearance.goal_text_color,
+              }}
+            >
+              <span className="goal-inline-compact-title" style={{ fontSize: `${appearance.goal_title_size}px` }}>
+                {title}
+              </span>
+              <div
+                className={`goal-track goal-track-compact${percent >= 100 ? ' goal-track-complete' : ''}`}
+                style={{
+                  height: `${Math.max(8, Math.min(20, Number(appearance.goal_bar_height) || 12))}px`,
+                  borderRadius: trackRadius,
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  padding: '0px',
+                  flex: 1,
+                  minWidth: '80px',
+                }}
+                role="progressbar"
+                aria-label={title}
+                aria-valuemin={0}
+                aria-valuemax={safeTarget}
+                aria-valuenow={Math.min(current, safeTarget)}
+              >
+                <div
+                  className={`goal-fill${fillFlowClass}`}
+                  style={{
+                    width: `${percent}%`,
+                    height: '100%',
+                    borderRadius: fillRadius,
+                    background: barBackground,
+                    boxShadow: percent > 0 ? `0 0 12px ${hexToRgba(barStart, 0.45)}` : 'none',
+                  }}
+                >
+                  {appearance.goal_bar_shine === 'true' && (
+                    <span className="goal-bar-shine-sweep" aria-hidden="true">
+                      <span className="goal-bar-beam" />
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="goal-inline-compact-meta" style={{ fontSize: `${appearance.goal_amount_size}px` }}>
+                {appearance.goal_show_amount !== 'false' && (
+                  <span className="goal-inline-compact-amt">
+                    <strong>฿{money(current)}</strong>
+                    <span>/฿{money(safeTarget)}</span>
+                  </span>
+                )}
+                {appearance.goal_show_percent !== 'false' && (
+                  <span className="goal-inline-compact-pct" style={{ color: appearance.goal_accent_color }}>
+                    {displayPercent.toFixed(0)}%
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        }
+
         return (
           <>
+            {isHairline && (appearance.goal_show_amount === 'true' || appearance.goal_show_percent === 'true') && (
+              <div className="goal-hairline-header" style={{ fontSize: `${appearance.goal_amount_size}px` }}>
+                {appearance.goal_show_amount === 'true' ? (
+                  <span className="goal-hairline-amount">
+                    <strong>฿{money(current)}</strong>
+                    <span> / ฿{money(safeTarget)}</span>
+                  </span>
+                ) : <span />}
+                {appearance.goal_show_percent === 'true' && (
+                  <span className="goal-hairline-pct" style={{ color: appearance.goal_accent_color }}>
+                    {displayPercent.toFixed(1)}%
+                  </span>
+                )}
+              </div>
+            )}
+
+            {isTactical && (
+              <div className="goal-tactical-header">
+                <span className="goal-tactical-tag" style={{ color: barStart }}>
+                  GOAL // {displayPercent.toFixed(0)}%
+                </span>
+                {appearance.goal_show_amount === 'true' && (
+                  <span className="goal-tactical-amt" style={{ fontSize: `${appearance.goal_amount_size}px` }}>
+                    <strong>฿{money(current)}</strong> / ฿{money(safeTarget)}
+                  </span>
+                )}
+              </div>
+            )}
+
             {!isTextInside && !isFlat && appearance.goal_show_amount === 'true' && (
               <div className="goal-values" style={{ fontSize: `${appearance.goal_amount_size}px` }}>
                 <strong>฿{money(current)}</strong>
@@ -518,7 +616,13 @@ export default function GoalWidget({
               </div>
             )}
 
-            <div className={`goal-rail${isHUD ? ' goal-hud-frame' : ''}${isMilestone ? ' goal-milestone-rail' : ''}`} style={{ filter: isHUD && appearance.goal_bar_shine === 'true' ? `drop-shadow(0 0 5px ${hexToRgba(barStart, 0.4)})` : undefined }}>
+            <div
+              className={`goal-rail${isHUD ? ' goal-hud-frame' : ''}${isMilestone ? ' goal-milestone-rail' : ''}${isBracket ? ' goal-bracket-rail' : ''}${isSkew ? ' goal-skew-rail' : ''}${isPixel ? ' goal-pixel-rail' : ''}${isTactical ? ' goal-tactical-rail' : ''}`}
+              style={{
+                '--goal-bracket-color': barStart,
+                filter: isHUD && appearance.goal_bar_shine === 'true' ? `drop-shadow(0 0 5px ${hexToRgba(barStart, 0.4)})` : undefined,
+              } as React.CSSProperties}
+            >
               {isOvercharged && (
                 <div className="goal-bar-overcharge-electric" aria-hidden="true">
                   <span className="arc-top" />
@@ -533,7 +637,7 @@ export default function GoalWidget({
                   background: isSegmented ? `repeating-linear-gradient(90deg, ${trackBg} 0 20px, transparent 20px 24px)` : trackBg,
                   backdropFilter: !isCardTransparent && trackBlur > 0 ? `blur(${trackBlur}px)` : 'none',
                   WebkitBackdropFilter: !isCardTransparent && trackBlur > 0 ? `blur(${trackBlur}px)` : 'none',
-                  border: 'none',
+                  border: isTactical ? `1px solid ${hexToRgba(barStart, 0.5)}` : 'none',
                   boxShadow: isFlat ? 'none' : 'inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 4px 14px rgba(0, 0, 0, 0.45)',
                   color: appearance.goal_bar_color,
                   padding: `${trackPadding}px`,
@@ -556,12 +660,16 @@ export default function GoalWidget({
                     height: '100%',
                     borderRadius: fillRadius,
                     border: 'none',
-                    boxShadow: percent > 0
+                    boxShadow: percent > 0 && !isPixel
                       ? (!isFlat
                           ? `0 0 18px ${hexToRgba(barStart, 0.38)}, 0 0 26px ${hexToRgba(barEnd, 0.28)}`
                           : `0 0 14px ${hexToRgba(barStart, 0.35)}`)
                       : 'none',
-                    maskImage: isSegmented ? 'repeating-linear-gradient(90deg, #000 0 20px, transparent 20px 24px)' : undefined,
+                    maskImage: isSegmented
+                      ? 'repeating-linear-gradient(90deg, #000 0 20px, transparent 20px 24px)'
+                      : isPixel
+                        ? 'repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 17px)'
+                        : undefined,
                     clipPath: isHUD ? 'polygon(4% 0, 100% 0, 100% 80%, 96% 100%, 0 100%, 0 20%)' : undefined,
                     background: barBackground 
                   }}
@@ -585,7 +693,7 @@ export default function GoalWidget({
                 {/* Text centered inside the bar: e.g. ฿1,500 / ฿5,000 (30%) */}
                 {isTextInside && (
                   <div 
-                    className="goal-bar-percent" 
+                    className={`goal-bar-percent${isSkew ? ' goal-unskew-text' : ''}`} 
                     style={{ 
                       fontSize: `${appearance.goal_amount_size ?? 14}px` 
                     }}
@@ -604,9 +712,16 @@ export default function GoalWidget({
                 )}
               </div>
               {isHUD && <svg className="goal-hud-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={{ color: barStart }}><path d="M4 1 H99 V80 L96 99 H1 V20 Z" /><path d="M6 12 H96 V74 L94 88 H4 V26 Z" opacity="0.35" /></svg>}
+              {isTactical && (
+                <div className="goal-tactical-ticks" aria-hidden="true">
+                  {Array.from({ length: 11 }).map((_, idx) => (
+                    <span key={idx} className={idx % 5 === 0 ? 'major' : ''} />
+                  ))}
+                </div>
+              )}
             </div>
 
-            {!isTextInside && isFlat && !isFloating && (appearance.goal_show_amount === 'true' || appearance.goal_show_percent === 'true') && (
+            {!isTextInside && isFlat && !isFloating && !isHairline && !isTactical && (appearance.goal_show_amount === 'true' || appearance.goal_show_percent === 'true') && (
               <div className="goal-compact-meta" style={{ fontSize: `${appearance.goal_amount_size}px` }}>
                 {appearance.goal_show_amount === 'true' && <div className="goal-values"><strong>฿{money(current)}</strong><span>/ ฿{money(safeTarget)}</span></div>}
                 {appearance.goal_show_percent === 'true' && !isHUD && <span style={{ color: appearance.goal_accent_color }}>{displayPercent.toFixed(1)}%{displayPercent >= 100 ? ' · ถึงเป้าหมายแล้ว!' : ''}</span>}
@@ -671,24 +786,26 @@ export default function GoalWidget({
         </div>
       )}
 
-      <h1 
-        className={`goal-title${isHUD ? ' goal-title-hud' : ''}`}
-        style={{ 
-          fontSize: `${appearance.goal_title_size}px`,
-          textAlign: isHUD ? 'left' : 'center',
-          color: appearance.goal_text_color ?? '#ffffff',
-          marginBottom: isShowDuration && durationText && durationPosition === 'top' ? '6px' : '12px',
-          display: isHUD || durationPosition === 'inline' && isShowDuration && durationText ? 'flex' : undefined,
-          alignItems: 'center',
-          justifyContent: isHUD ? 'space-between' : 'center',
-          flexWrap: 'wrap',
-          gap: '10px',
-        }}
-      >
-        <span>{title}</span>
-        {durationPosition === 'inline' && renderDurationBadge(true)}
-        {isHUD && !isTextInside && appearance.goal_show_percent === 'true' && <span className="goal-hud-percent" style={{ color: appearance.goal_accent_color }}>{displayPercent.toFixed(1)}%</span>}
-      </h1>
+      {!(shape === 'bar' && isCompact) && (
+        <h1 
+          className={`goal-title${isHUD ? ' goal-title-hud' : ''}`}
+          style={{ 
+            fontSize: `${appearance.goal_title_size}px`,
+            textAlign: isHUD || isHairline || isTactical ? 'left' : 'center',
+            color: appearance.goal_text_color ?? '#ffffff',
+            marginBottom: isShowDuration && durationText && durationPosition === 'top' ? '6px' : isHairline || isTactical ? '8px' : '12px',
+            display: isHUD || (durationPosition === 'inline' && isShowDuration && durationText) ? 'flex' : undefined,
+            alignItems: 'center',
+            justifyContent: isHUD ? 'space-between' : 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <span>{title}</span>
+          {durationPosition === 'inline' && renderDurationBadge(true)}
+          {isHUD && !isTextInside && appearance.goal_show_percent === 'true' && <span className="goal-hud-percent" style={{ color: appearance.goal_accent_color }}>{displayPercent.toFixed(1)}%</span>}
+        </h1>
+      )}
 
       {isShowDuration && durationText && durationPosition === 'top' && (
         <div className="goal-duration-badge-wrapper">

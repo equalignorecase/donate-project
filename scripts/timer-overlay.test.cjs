@@ -41,3 +41,17 @@ test('readTimerAppearance parses show_rate_banner correctly', () => {
   const fromJson = readTimerAppearance({ timer_appearance: JSON.stringify({ show_rate_banner: false }) });
   assert.equal(fromJson.show_rate_banner, false);
 });
+
+test('readTimerAppearance parses countdown_animation options correctly', () => {
+  assert.equal(readTimerAppearance({}).countdown_animation, 'jelly');
+  for (const mode of ['none', 'slide', 'tick', 'jelly', 'drop', 'bounce', 'hop', 'kick']) {
+    assert.equal(
+      readTimerAppearance({ timer_appearance: JSON.stringify({ countdown_animation: mode }) }).countdown_animation,
+      mode
+    );
+  }
+  assert.equal(
+    readTimerAppearance({ timer_appearance: JSON.stringify({ countdown_animation: 'invalid' }) }).countdown_animation,
+    'jelly'
+  );
+});

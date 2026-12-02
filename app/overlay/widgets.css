@@ -336,22 +336,20 @@ body.widget-overlay-body {
 /* Luxury Silk Specular Beam (ลำแสงใยไหมฟุ้งเนียนตา พรีเมียม) */
 .goal-bar-beam {
     position: absolute;
-    top: -60%;
-    left: -40%;
-    width: clamp(36px, 12%, 68px);
-    height: 220%;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 45%;
+    min-width: 72px;
     pointer-events: none;
-    background: linear-gradient(115deg,
+    background: linear-gradient(90deg,
             transparent 0%,
-            rgba(255, 255, 255, 0.03) 25%,
-            rgba(255, 255, 255, 0.2) 42%,
-            rgba(255, 255, 255, 0.85) 50%,
-            rgba(255, 255, 255, 0.2) 58%,
-            rgba(255, 255, 255, 0.03) 75%,
+            rgba(255, 255, 255, 0.08) 28%,
+            rgba(255, 255, 255, 0.36) 50%,
+            rgba(255, 255, 255, 0.08) 72%,
             transparent 100%);
-    transform: rotate(25deg);
-    box-shadow: 0 0 24px 6px rgba(255, 255, 255, 0.35);
-    animation: goal-bar-beam-sweep 2.2s linear infinite;
+    will-change: transform;
+    animation: goal-bar-beam-sweep 2.4s linear infinite;
 }
 
 /* Crystal Anamorphic Lens Flare (ประกายแสงเลนส์คริสตัลหรูหรา) */
@@ -393,21 +391,11 @@ body.widget-overlay-body {
 
 @keyframes goal-bar-beam-sweep {
     0% {
-        left: -45%;
-        opacity: 0;
-    }
-
-    15% {
-        opacity: 0.9;
-    }
-
-    85% {
-        opacity: 0.9;
+        transform: translateX(-140%) skewX(-24deg);
     }
 
     100% {
-        left: 120%;
-        opacity: 0;
+        transform: translateX(340%) skewX(-24deg);
     }
 }
 
@@ -1647,4 +1635,149 @@ body.widget-overlay-body {
 @keyframes hearts-fire-pulse {
   0% { opacity: 0.6; }
   100% { opacity: 1; }
+}
+
+/* ==========================================================
+   New Modern / Minimal / Gaming / Retro Goal Bar Styles
+   ========================================================== */
+
+/* 1. Hairline Minimal */
+.goal-hairline-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.goal-hairline-amount strong {
+  font-weight: 800;
+}
+.goal-hairline-amount span {
+  opacity: 0.72;
+  font-size: 0.85em;
+}
+.goal-hairline-pct {
+  font-weight: 800;
+}
+
+/* 2. Inline Compact Bar */
+.goal-inline-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.goal-inline-compact-title {
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+.goal-inline-compact-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.goal-inline-compact-amt span {
+  opacity: 0.68;
+  font-size: 0.88em;
+}
+.goal-inline-compact-pct {
+  font-weight: 800;
+}
+
+/* 3. Tactical FPS */
+.goal-tactical-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.goal-tactical-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.goal-tactical-amt {
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.goal-tactical-ticks {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 4px;
+  padding: 0 2px;
+}
+.goal-tactical-ticks span {
+  width: 1.5px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.goal-tactical-ticks span.major {
+  height: 9px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+/* 4. Nitro Skew */
+.goal-skew-rail {
+  padding: 0 8px;
+}
+.goal-skew-rail .goal-track {
+  transform: skewX(-18deg);
+  overflow: hidden;
+}
+.goal-unskew-text {
+  transform: skewX(18deg);
+}
+
+/* 5. Cyber Bracket */
+.goal-bracket-rail {
+  position: relative;
+  padding: 4px 12px;
+}
+.goal-bracket-rail::before,
+.goal-bracket-rail::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  border-top: 2.5px solid var(--goal-bracket-color, #67e8f9);
+  border-bottom: 2.5px solid var(--goal-bracket-color, #67e8f9);
+  pointer-events: none;
+}
+.goal-bracket-rail::before {
+  left: 0;
+  border-left: 2.5px solid var(--goal-bracket-color, #67e8f9);
+}
+.goal-bracket-rail::after {
+  right: 0;
+  border-right: 2.5px solid var(--goal-bracket-color, #67e8f9);
+}
+
+/* 6. Retro 8-Bit Pixel */
+.goal-pixel-rail {
+  padding: 4px;
+}
+.goal-pixel-rail .goal-track-pixel {
+  box-shadow:
+    0 -3px 0 0 #ffffff,
+    0 3px 0 0 #ffffff,
+    -3px 0 0 0 #ffffff,
+    3px 0 0 0 #ffffff,
+    0 6px 0 0 rgba(0, 0, 0, 0.55) !important;
+  image-rendering: pixelated;
 }

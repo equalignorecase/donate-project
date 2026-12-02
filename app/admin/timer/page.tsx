@@ -38,11 +38,23 @@ import {
   TimerAction,
   TimerAppearance,
   TimerConfig,
+  TimerCountdownAnimation,
   TimerEventPayload,
   TimerRule,
   TimerStatus,
   TimerTheme
 } from '@/lib/timerTypes';
+
+const COUNTDOWN_ANIMATION_OPTIONS: Array<{ value: TimerCountdownAnimation; label: string }> = [
+  { value: 'none', label: 'ปิด (นิ่ง)' },
+  { value: 'slide', label: 'Slide Roll (เลื่อน iOS/Slot)' },
+  { value: 'tick', label: 'Tick Pop (เด้งจังหวะวินาที)' },
+  { value: 'jelly', label: 'Jelly Pop (เด้งเยลลี่)' },
+  { value: 'drop', label: 'Spring Drop (หล่นเด้งรับ)' },
+  { value: 'bounce', label: 'Scale Bounce (ป๊อปเด้งขยาย)' },
+  { value: 'hop', label: 'Hop & Tilt (กระโดดเอียง)' },
+  { value: 'kick', label: 'Elastic Kick (กระแทก+แสง)' },
+];
 import TimerCard from '@/app/overlay/timer/TimerCard';
 import '@/app/overlay/timer/timer.css';
 import './timer-admin.css';
@@ -64,6 +76,9 @@ export default function TimerAdminPage() {
 
   // Preview stage background switcher
   const [previewBg, setPreviewBg] = useState<'checker' | 'game' | 'bright'>('checker');
+  // Preview-only countdown test so admins can preview bounce animations while timer is paused/stopped
+  const [previewDemoActive, setPreviewDemoActive] = useState<boolean>(false);
+  const [previewDemoSeconds, setPreviewDemoSeconds] = useState<number>(3605);
 
   // Copied indicator state for OBS links
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
@@ -173,6 +188,15 @@ export default function TimerAdminPage() {
 
     return () => clearInterval(interval);
   }, []);
+
+  // Local preview demo countdown loop (does not affect real timer)
+  useEffect(() => {
+    if (!previewDemoActive) return;
+    const interval = setInterval(() => {
+      setPreviewDemoSeconds(prev => (prev > 0 ? prev - 1 : 3605));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [previewDemoActive]);
 
   // Timer Command Action (Start, Pause, Resume, Reset, Stop)
   const handleCommand = async (command: 'start' | 'pause' | 'resume' | 'reset' | 'stop') => {
@@ -1276,6 +1300,37 @@ export default function TimerAdminPage() {
                     </select>
                   </div>
                 )}
+
+                <div className="timer-form-group" style={{ marginTop: '12px' }}>
+                  <label style={{ fontSize: '12px' }}>แอนิเมชันตอนนับถอยหลัง</label>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                      gap: '6px',
+                    }}
+                  >
+                    {COUNTDOWN_ANIMATION_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`stroke-toggle-btn ${(config.timer_appearance.countdown_animation ?? 'jelly') === opt.value ? 'active' : ''}`}
+                        onClick={() => {
+                          setConfig(prev => ({
+                            ...prev,
+                            timer_appearance: { ...prev.timer_appearance, countdown_animation: opt.value }
+                          }));
+                          if (opt.value !== 'none' && config.timer_status !== 'running' && !previewDemoActive) {
+                            setPreviewDemoSeconds(liveSeconds > 0 ? liveSeconds : 3605);
+                            setPreviewDemoActive(true);
+                          }
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1315,6 +1370,19 @@ export default function TimerAdminPage() {
                   >
                     ฉากสว่าง
                   </button>
+                  <button
+                    type="button"
+                    className={`preview-bg-btn ${previewDemoActive ? 'active' : ''}`}
+                    onClick={() => {
+                      if (!previewDemoActive) {
+                        setPreviewDemoSeconds(liveSeconds > 0 ? liveSeconds : 3605);
+                      }
+                      setPreviewDemoActive(prev => !prev);
+                    }}
+                    title="จำลองนับถอยหลังเฉพาะในพรีวิวเพื่อดูแอนิเมชัน (ไม่มีผลกับเวลาจริง)"
+                  >
+                    {previewDemoActive ? 'หยุดทดสอบ' : 'ทดสอบนับถอยหลัง'}
+                  </button>
                 </div>
               </div>
 
@@ -1323,8 +1391,8 @@ export default function TimerAdminPage() {
                 <div className="timer-card-wrapper">
                   <TimerCard
                     appearance={config.timer_appearance}
-                    status={config.timer_status}
-                    displaySeconds={liveSeconds}
+                    status={previewDemoActive ? 'running' : config.timer_status}
+                    displaySeconds={previewDemoActive ? previewDemoSeconds : liveSeconds}
                     latestDonor={{
                       name: simDonor.trim() || 'ผู้ชมใจดี',
                       delta: 300,

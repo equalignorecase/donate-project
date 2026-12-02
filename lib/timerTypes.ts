@@ -1,6 +1,18 @@
 export type TimerStatus = 'running' | 'paused' | 'stopped';
 export type TimerAction = 'add' | 'subtract';
 export type TimerTheme = 'glass' | 'neon' | 'minimal' | 'retro';
+export type TimerCountdownAnimation = 'none' | 'slide' | 'tick' | 'jelly' | 'drop' | 'bounce' | 'hop' | 'kick';
+
+export const VALID_TIMER_COUNTDOWN_ANIMATIONS: ReadonlyArray<TimerCountdownAnimation> = [
+  'none',
+  'slide',
+  'tick',
+  'jelly',
+  'drop',
+  'bounce',
+  'hop',
+  'kick',
+];
 
 export interface TimerRule {
   id: string;
@@ -39,6 +51,8 @@ export interface TimerAppearance {
   timer_card_beam?: boolean;
   timer_shine_sweep?: boolean;
   timer_shine_theme?: 'crystal' | 'gold' | 'cyan';
+  // แอนิเมชันตอนนับถอยหลัง (Countdown Digit Animation)
+  countdown_animation?: TimerCountdownAnimation;
 }
 
 export interface TimerConfig {
@@ -93,6 +107,7 @@ export const defaultTimerAppearance: TimerAppearance = {
   timer_card_beam: true,
   timer_shine_sweep: true,
   timer_shine_theme: 'cyan',
+  countdown_animation: 'jelly',
 };
 
 export const defaultTimerConfig: TimerConfig = {

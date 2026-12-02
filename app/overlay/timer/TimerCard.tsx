@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import './timer.css';
 import { formatTimerDisplay, formatDeltaDisplay, formatDeltaMinutes } from '@/lib/timerLogic';
-import { TimerAction, TimerAppearance, TimerRule, TimerStatus } from '@/lib/timerTypes';
+import { TimerAction, TimerAppearance, TimerCountdownAnimation, TimerRule, TimerStatus } from '@/lib/timerTypes';
 
 export interface FloatingBadge {
   id: string;
@@ -44,6 +44,53 @@ function formatRateDuration(seconds: number): string {
   return `${s} วิ`;
 }
 
+type BouncyAnimationMode = Exclude<TimerCountdownAnimation, 'none' | 'slide'>;
+
+function AnimatedDigit({
+  digit,
+  mode,
+  shineClass,
+}: {
+  digit: string;
+  mode: BouncyAnimationMode;
+  shineClass: string;
+}) {
+  const [animState, setAnimState] = useState<{ current: string; mode: BouncyAnimationMode; animKey: number }>({
+    current: digit,
+    mode,
+    animKey: 0,
+  });
+
+  useEffect(() => {
+    if (digit !== animState.current || mode !== animState.mode) {
+      setAnimState(prev => ({
+        current: digit,
+        mode,
+        animKey: prev.animKey + 1,
+      }));
+    }
+  }, [digit, mode, animState.current, animState.mode]);
+
+  const activeClass = animState.animKey > 0 ? ` timer-digit-anim-${mode}` : '';
+  const hopStyle = mode === 'hop'
+    ? ({ ['--hop-rot' as any]: animState.animKey % 2 === 0 ? '10deg' : '-10deg' } as React.CSSProperties)
+    : undefined;
+
+  return (
+    <span className="timer-bounce-slot" aria-hidden="true">
+      <span
+        key={animState.animKey}
+        className={`timer-bounce-motion${activeClass}`}
+        style={hopStyle}
+      >
+        <span className={`timer-bounce-glyph${shineClass}`}>
+          {animState.current}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 export default function TimerCard({
   appearance,
   status,
@@ -65,8 +112,8 @@ export default function TimerCard({
     urlBgOverride !== null
       ? urlBgOverride
       : appearance.show_background !== undefined
-      ? appearance.show_background
-      : true;
+        ? appearance.show_background
+        : true;
 
   const isShadowEnabled =
     urlShadowOverride !== null
@@ -218,16 +265,96 @@ export default function TimerCard({
         className={`timer-digits-wrapper ${pulseClass} ${isZero ? 'timer-zero-warning' : ''}`}
         style={{ fontSize: `${appearance.digits_size || 54}px` }}
       >
-        <span
-          className={`timer-digits ${isDigitsShineEnabled ? `timer-shimmer-sweep timer-shine-theme-${shineTheme}` : ''}`}
-          style={{
-            fontFamily: `'${activeFont}', sans-serif`,
-            textShadow: digitsTextShadow,
-            ['--digits-color' as any]: appearance.text_color || '#ffffff'
-          }}
-        >
-          {formatted}
-        </span>
+        {(() => {
+          const animMode: TimerCountdownAnimation = appearance.countdown_animation ?? 'jelly';
+          if (animMode === 'none') {
+            return (
+              <span
+                className={`timer-digits ${isDigitsShineEnabled ? `timer-shimmer-sweep timer-shine-theme-${shineTheme}` : ''}`}
+                style={{
+                  fontFamily: `'${activeFont}', sans-serif`,
+                  textShadow: digitsTextShadow,
+                  ['--digits-color' as any]: appearance.text_color || '#ffffff'
+                }}
+              >
+                {formatted}
+              </span>
+            );
+          }
+
+          if (animMode === 'slide') {
+            return (
+              <span
+                className="timer-digits timer-digits-slide"
+                aria-label={formatted}
+                style={{
+                  fontFamily: `'${activeFont}', sans-serif`,
+                  textShadow: digitsTextShadow,
+                  ['--digits-color' as any]: appearance.text_color || '#ffffff'
+                }}
+              >
+                {formatted.split('').map((char, idx) => {
+                  const posFromRight = formatted.length - 1 - idx;
+                  const shineClass = isDigitsShineEnabled ? ` timer-shimmer-sweep timer-shine-theme-${shineTheme}` : '';
+                  if (char >= '0' && char <= '9') {
+                    const num = Number(char);
+                    return (
+                      <span key={`slot-r-${posFromRight}`} className="timer-digit-slot" aria-hidden="true">
+                        <span
+                          className="timer-digit-wheel"
+                          style={{ transform: `translate3d(0, -${num * 10}%, 0)` }}
+                        >
+                          {['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+                            <span key={d} className={`timer-digit-wheel-num${shineClass}`}>
+                              {d}
+                            </span>
+                          ))}
+                        </span>
+                      </span>
+                    );
+                  }
+                  return (
+                    <span key={`sep-r-${posFromRight}`} className={`timer-digit-sep${shineClass}`} aria-hidden="true">
+                      {char}
+                    </span>
+                  );
+                })}
+              </span>
+            );
+          }
+
+          return (
+            <span
+              className="timer-digits timer-digits-bounce"
+              aria-label={formatted}
+              style={{
+                fontFamily: `'${activeFont}', sans-serif`,
+                textShadow: digitsTextShadow,
+                ['--digits-color' as any]: appearance.text_color || '#ffffff'
+              }}
+            >
+              {formatted.split('').map((char, idx) => {
+                const posFromRight = formatted.length - 1 - idx;
+                const shineClass = isDigitsShineEnabled ? ` timer-shimmer-sweep timer-shine-theme-${shineTheme}` : '';
+                if (char >= '0' && char <= '9') {
+                  return (
+                    <AnimatedDigit
+                      key={`digit-r-${posFromRight}`}
+                      digit={char}
+                      mode={animMode}
+                      shineClass={shineClass}
+                    />
+                  );
+                }
+                return (
+                  <span key={`sep-r-${posFromRight}`} className={`timer-bounce-sep${shineClass}`} aria-hidden="true">
+                    {char}
+                  </span>
+                );
+              })}
+            </span>
+          );
+        })()}
       </div>
 
       {/* Rate / Rules Banner (โอนกี่บาท = กี่นาที) */}

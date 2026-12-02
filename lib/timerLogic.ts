@@ -2,8 +2,10 @@ import {
   TimerAction,
   TimerAppearance,
   TimerConfig,
+  TimerCountdownAnimation,
   TimerRule,
   TimerStatus,
+  VALID_TIMER_COUNTDOWN_ANIMATIONS,
   defaultTimerAppearance,
   defaultTimerConfig
 } from './timerTypes';
@@ -153,7 +155,10 @@ export function readTimerAppearance(settings: Record<string, string>): TimerAppe
         show_digits_shadow: parsed.show_digits_shadow !== undefined ? Boolean(parsed.show_digits_shadow) : base.show_digits_shadow,
         timer_card_beam: parsed.timer_card_beam !== undefined ? Boolean(parsed.timer_card_beam) : base.timer_card_beam,
         timer_shine_sweep: parsed.timer_shine_sweep !== undefined ? Boolean(parsed.timer_shine_sweep) : base.timer_shine_sweep,
-        timer_shine_theme: parsed.timer_shine_theme || base.timer_shine_theme
+        timer_shine_theme: parsed.timer_shine_theme || base.timer_shine_theme,
+        countdown_animation: VALID_TIMER_COUNTDOWN_ANIMATIONS.includes(parsed.countdown_animation)
+          ? (parsed.countdown_animation as TimerCountdownAnimation)
+          : base.countdown_animation
       };
     } catch (e) {
       // fallback to individual keys or defaults

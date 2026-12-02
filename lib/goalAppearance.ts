@@ -106,7 +106,7 @@ export const goalAppearanceRanges: Partial<Record<keyof GoalAppearance, [number,
   goal_bar_pattern_opacity: [0, 100],
   goal_title_size: [12, 64],
   goal_amount_size: [12, 64],
-  goal_bar_height: [8, 80],
+  goal_bar_height: [4, 80],
   goal_duration_size: [10, 32],
   goal_duration_bg_opacity: [0, 100],
 };
@@ -114,7 +114,7 @@ export const goalAppearanceRanges: Partial<Record<keyof GoalAppearance, [number,
 export function validGoalAppearance(key: keyof GoalAppearance, value: unknown): boolean {
   if (typeof value !== 'string') return false;
   if (key === 'goal_shape') return goalShapeOptions.some(s => s.value === value);
-  if (key === 'goal_bar_style') return ['glass', 'neon', 'striped', 'minimal', 'slim', 'segmented', 'hud', 'milestone', 'floating'].includes(value);
+  if (key === 'goal_bar_style') return ['glass', 'neon', 'striped', 'minimal', 'slim', 'segmented', 'hud', 'milestone', 'floating', 'hairline', 'compact', 'tactical', 'skew', 'bracket', 'pixel'].includes(value);
   if (key === 'goal_bar_pattern') return goalPatternOptions.some(p => p.value === value);
   if (key === 'goal_font') return goalFontOptions.some(font => font.value === value);
   if (key.endsWith('_color')) return /^#[0-9a-f]{6}$/i.test(value);
